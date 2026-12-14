@@ -1,0 +1,495 @@
+<!DOCTYPE html>
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>An Coffee · Bán hàng</title>
+<link rel="icon" href="data:,">
+<style>
+:root{--do:#7C1420;--do2:#5E0E18;--kem:#FBF6EC;--kem2:#F3EADA;--vien:#E6D9C3;--chu:#33231C;--mo:#86705F;--xanh:#2F7D4F;--cam:#B9620B;--sai:#C02626}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{font:15px/1.4 "Be Vietnam Pro","Segoe UI",system-ui,sans-serif;background:var(--kem);color:var(--chu);display:flex;flex-direction:column}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer;border:1px solid var(--vien);background:#fff;border-radius:10px;padding:9px 14px;min-height:42px}
+button:hover{border-color:var(--do)}
+button:disabled{opacity:.45;cursor:default;border-color:var(--vien)}
+:focus-visible{outline:3px solid #D99A4E;outline-offset:1px}
+.pri{background:var(--do);border-color:var(--do);color:#fff;font-weight:600}.pri:hover{background:var(--do2)}
+.ok{background:var(--xanh);border-color:var(--xanh);color:#fff;font-weight:600}
+.bad{color:var(--sai)}.mute{color:var(--mo)}.sm{font-size:13px}.r{text-align:right}.b{font-weight:700}
+input,select,textarea{border:1px solid var(--vien);border-radius:10px;padding:9px 12px;background:#fff;min-height:42px;max-width:100%}
+input[type=checkbox]{min-height:0;width:18px;height:18px;vertical-align:-3px}
+nav{background:var(--do);color:#fff;display:flex;align-items:center;gap:4px;padding:7px 14px;flex:none}
+nav b{font-size:17px;margin-right:14px;white-space:nowrap}
+nav a{color:#F6DFD2;text-decoration:none;padding:8px 13px;border-radius:9px;white-space:nowrap}
+nav a:hover{background:var(--do2)}nav a.on{background:var(--kem);color:var(--do);font-weight:700}
+nav .sp{flex:1}nav .ca{font-size:13px;background:var(--do2);padding:6px 12px;border-radius:20px;white-space:nowrap}
+main{flex:1;min-height:0;overflow:auto;padding:16px}
+main.ban{display:grid;grid-template-columns:minmax(0,1fr) 420px;gap:14px;overflow:hidden;padding:14px}
+.col{display:flex;flex-direction:column;min-height:0}
+.bar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:12px}
+.bar h1{font-size:21px;margin:0 8px 0 0}.bar .sp{flex:1}
+.chips{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px;max-height:142px;overflow:auto;flex:none}
+.chips button{padding:6px 12px;min-height:36px;border-radius:20px;font-size:14px}
+.on2{background:var(--do)!important;color:#fff!important;border-color:var(--do)!important}
+.scroll{overflow:auto;flex:1;min-height:0;padding:2px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(142px,1fr));gap:10px}
+h3{margin:14px 0 8px;font-size:14px;color:var(--mo)}h3:first-child{margin-top:0}
+.t{height:88px;text-align:left;display:flex;flex-direction:column;justify-content:space-between;border-radius:14px}
+.t b{font-size:17px}.t.co{background:#F9E3D3;border-color:#DDA47F}.t.cur{box-shadow:0 0 0 3px var(--do)}
+.m{position:relative;height:92px;border-radius:14px;text-align:left;display:flex;flex-direction:column;justify-content:space-between;width:100%;padding:10px 12px}
+.m span:first-child{font-weight:600;line-height:1.25;overflow:hidden;padding-right:22px}.m .gia{color:var(--do);font-weight:700}
+.mw{position:relative}.mw .opt{position:absolute;top:5px;right:5px;min-height:30px;width:30px;height:30px;padding:0;border:0;background:var(--kem2);border-radius:8px}
+.mw .n{position:absolute;bottom:9px;right:9px;background:var(--xanh);color:#fff;border-radius:20px;min-width:24px;text-align:center;font-size:13px;padding:2px 7px;pointer-events:none}
+.phieu{background:#fff;border-radius:18px;border:1px solid var(--vien);overflow:hidden}
+.ph{padding:12px 16px;border-bottom:1px dashed var(--vien);display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.ph b{font-size:19px}.ph .sp{flex:1}
+.ln{padding:10px 16px;border-bottom:1px solid var(--kem2);display:grid;grid-template-columns:1fr auto 84px;gap:4px 8px;align-items:center}
+.ln .nm{font-weight:600}.ln button{min-height:34px;padding:2px 10px}
+.ln .q{display:flex;align-items:center;gap:3px}.ln .q input{width:46px;text-align:center;padding:3px;min-height:34px}
+.ln .d{grid-column:1/-1;font-size:13px;color:var(--mo);display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.ln .d a{color:var(--do);cursor:pointer}.moi{color:var(--cam);font-weight:600}.roi{color:var(--xanh)}
+.pf{padding:12px 16px;border-top:1px dashed var(--vien);background:var(--kem);flex:none}
+.kv{display:flex;justify-content:space-between;padding:3px 0}.kv.to{font-size:23px;font-weight:800;color:var(--do)}
+.g2{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}.g3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin-top:8px}
+.g3 button{padding:6px}.trong{padding:50px 24px;text-align:center;color:var(--mo)}
+.card{background:#fff;border:1px solid var(--vien);border-radius:16px;padding:16px;margin-bottom:14px}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(165px,1fr));gap:12px;margin-bottom:14px}
+.stats .card{margin:0}.stats b{display:block;font-size:22px;color:var(--do)}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(380px,1fr));gap:14px;align-items:start}
+table{border-collapse:collapse;width:100%}th{text-align:left;color:var(--mo);font-size:13px;font-weight:600}
+th,td{padding:8px 10px;border-bottom:1px solid var(--kem2)}td button{min-height:34px;padding:3px 10px}
+tr.go{cursor:pointer}tr.go:hover{background:var(--kem)}.huy td{text-decoration:line-through;color:var(--mo)}
+.tw{overflow:auto;max-height:62vh}.thanh{height:8px;background:#D99A4E;border-radius:4px;min-width:2px}
+dialog{border:0;border-radius:18px;padding:0;width:min(560px,94vw);max-height:92vh;color:inherit;box-shadow:0 20px 60px #0005}
+dialog::backdrop{background:#33231c80}dialog form{padding:20px}dialog h2{margin:0 0 14px;font-size:20px}
+dialog label.f{display:block;margin-bottom:12px}dialog label.f>span{display:block;font-size:13px;color:var(--mo);margin-bottom:4px}
+label.f input:not([type=checkbox]),label.f select,label.f textarea{width:100%}
+.act{display:flex;gap:8px;justify-content:flex-end;margin-top:16px}
+#toast{position:fixed;left:50%;top:66px;transform:translateX(-50%);z-index:99;pointer-events:none}
+#toast div{background:var(--chu);color:#fff;border-radius:12px;padding:11px 20px;margin-bottom:8px}#toast .e{background:var(--sai)}
+.bep{display:grid;grid-template-columns:1fr 1fr;gap:14px}.bep .ln{grid-template-columns:54px 1fr auto;font-size:18px}.bep .sl{font-size:26px;font-weight:800;color:var(--do)}
+@media(max-width:1000px){main.ban{grid-template-columns:minmax(0,1fr) 350px}nav a{padding:8px}.bep{grid-template-columns:1fr}}
+</style>
+</head><body>
+<nav id="nav"></nav><main id="main"></main><div id="toast" role="status"></div>
+<script>
+'use strict';
+window.POS_OK = 1;
+const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
+const f = n => Math.round(n || 0).toLocaleString('en-US');
+const so = s => Number(String(s ?? '').replace(/[^\d]/g, '') || 0);
+const bo = s => String(s ?? '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/đ/g, 'd');
+const vi = (a, b) => a.localeCompare(b, 'vi', {numeric: true});
+const uniq = a => [...new Set(a)];
+const gio = s => (s || '').slice(11, 16), ngay = s => (s || '').slice(0, 10).split('-').reverse().join('/');
+const iso = (n = 0) => { const d = new Date(); d.setDate(d.getDate() + n); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+const MKHU = ['pc', 'bep', 'k3', 'k4'];
+let KHU = {'': 'Không báo'}; // tên các khu chế biến, lấy từ Cài đặt
+let S = null, cur = {order: null, table: null}, view = 'ban', area = '', grp = '', q = '', busy = false;
+
+function toast(t, bad) {
+  const d = document.createElement('div'); d.textContent = t; if (bad) d.className = 'e';
+  $('#toast').append(d); setTimeout(() => d.remove(), bad ? 4500 : 2200);
+}
+async function api(action, data = {}) {
+  let j;
+  try { j = await (await fetch('/api', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({action, data})})).json(); }
+  catch (e) { toast('Mất kết nối với phần mềm. Hãy mở lại file Chay.bat.', 1); throw e; }
+  if (!j.ok) { toast(j.error, 1); throw new Error(j.error); }
+  S = j.state; KHU = Object.fromEntries([...MKHU.filter(k => S.settings['ten_' + k]).map(k => [k, S.settings['ten_' + k]]), ['', 'Không báo']]); return j.res;
+}
+// Lệnh không trả về trạng thái bán hàng (cập nhật phần mềm)
+async function goiMay(action) {
+  const j = await (await fetch('/api', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({action})})).json();
+  if (!j.ok) { toast(j.error, 1); throw new Error(j.error); } return j.res;
+}
+// Chặn bấm đúp: mỗi lúc chỉ chạy một thao tác ghi
+async function run(fn) { if (busy) return; busy = true; try { await fn(); } catch (e) { if (!S || !/./.test(e.message)) console.error(e); } finally { busy = false; } }
+
+function modal(title, html, buttons, setup) {
+  const d = document.createElement('dialog');
+  d.innerHTML = `<form method="dialog"><h2>${esc(title)}</h2>${html}<div class="act"><button type="button" data-x>Đóng</button>${buttons.map((b, i) => `<button type="${i ? 'button' : 'submit'}" class="${b.c || 'pri'}" data-i="${i}">${esc(b.t)}</button>`).join('')}</div></form>`;
+  document.body.append(d);
+  const go = i => buttons[i] && run(async () => { if (await buttons[i].go(d) !== false) d.close(); });
+  $('form', d).onsubmit = e => { e.preventDefault(); go(0); };
+  $$('[data-i]', d).forEach(b => { if (b.type === 'button') b.onclick = () => go(+b.dataset.i); });
+  $('[data-x]', d).onclick = () => d.close();
+  d.onclose = () => d.remove();
+  $$('.tien', d).forEach(tien);
+  if (setup) setup(d);
+  d.showModal();
+  const a = $('[autofocus]', d); if (a) { a.focus(); a.select && a.select(); }
+  return d;
+}
+function tien(i) { const g = () => { i.value = i.value.trim() === '' ? '' : f(so(i.value)); }; g(); i.addEventListener('input', g); }
+const ask = (title, label, go, val = '') => modal(title, `<label class="f"><span>${esc(label)}</span><input id="v" autofocus value="${esc(val)}" autocomplete="off"></label>`, [{t: 'Đồng ý', go: d => go($('#v', d).value.trim())}]);
+const sure = (title, msg, t, go) => modal(title, `<p>${esc(msg)}</p>`, [{t, go}]);
+
+/* ---------- In ---------- */
+const KHO = {'80': ['80 mm', 72, 576, 24], '80b': ['80 mm, máy 180 dpi', 72, 512, 21], '58': ['58 mm', 48, 384, 20]};
+const kho = k => { const v = KHO[S.settings[k ? 'paper_bep' : 'paper']] || KHO['80']; return {mm: v[1], px: v[2], f: v[3]}; };
+const PCSS = (rong, co, net) => `section{width:${rong};font:${co}px/1.25 "Segoe UI",Arial,sans-serif;color:#000;background:#fff}h1{font-size:1.35em;margin:0;text-align:center}.c{text-align:center}.r{text-align:right}table{width:100%;border-collapse:collapse;font-size:1em}td{padding:2px 0;vertical-align:top}hr{border:0;border-top:${net}px dashed #000;margin:5px 0}.to{font-size:1.3em;font-weight:700}.lon{font-size:1.25em;font-weight:700}.b{font-weight:700}.ke{border-top:${net}px solid #000;margin:5px 0}.hd .to{font-size:1.2em}.hd td{padding:1px 0}.mh{margin:6px 0;border-bottom:${net}px solid #000}.mh .dau td{border-top:${net}px solid #000;border-bottom:${net}px solid #000;font-weight:700}.cb h1{font-size:1.45em;line-height:1.15}.cb td{border-bottom:${net}px solid #000;padding:3px 0}.cb tr:first-child td{border-top:${net}px solid #000}.cb .mon{font-size:1.15em;font-weight:700}.cb .sl{width:2.4em;text-align:right}`;
+const khung = (html, nap) => { const i = document.createElement('iframe'); i.style.cssText = 'position:fixed;width:700px;height:10px;border:0;left:-9999px;top:0'; i.srcdoc = html; i.onload = () => nap(i); document.body.append(i); };
+// Trang là chuỗi HTML (hóa đơn) hoặc {k: khu, h: HTML}. Đã chọn máy in thì gửi thẳng tới máy đó, chưa chọn thì hiện hộp thoại in.
+function print(pages) {
+  const win = [];
+  for (const p of pages.filter(Boolean)) { const h = p.h || p, to = (p.k && S.settings['prn_' + p.k]) || S.settings.prn_bill; to ? inThang(to, h, p.k) : win.push(h); }
+  if (win.length) inWin(win);
+}
+function inWin(pages) {
+  khung(`<meta charset="utf-8"><style>@page{margin:2mm}body{margin:0}${PCSS(kho().mm + 'mm', kho().mm < 60 ? 10 : 12, 1)}section{page-break-after:always}section:last-child{page-break-after:auto}</style>${pages.map(p => `<section>${p}</section>`).join('')}`,
+    i => { i.contentWindow.onafterprint = () => setTimeout(() => i.remove(), 500); i.contentWindow.print(); window.focus(); });
+}
+let hang = Promise.resolve();
+function inThang(to, h, k) {
+  hang = hang.then(async () => {
+    let loi = '';
+    try {
+      const r = await (await fetch('/api', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({action: 'print', data: {to, data: await anhIn(h, k)}})})).json();
+      if (!r.ok) loi = r.error;
+    } catch (e) { console.error(e); loi = 'Không gửi được lệnh in.'; }
+    if (loi) modal('Chưa in được', `<p class="bad">${esc(loi)}</p><p>Phiếu này chưa ra giấy.</p>`, [{t: 'In lại', go: () => { inThang(to, h, k); }}, {t: 'Mở hộp thoại in', c: 'x', go: () => { inWin([h]); }}]);
+  });
+}
+// Vẽ phiếu thành ảnh đen trắng rồi đóng gói lệnh ESC/POS, nhờ vậy tiếng Việt đúng dấu trên mọi máy in
+function anhIn(h, khu) {
+  const W = kho(khu).px, css = PCSS(W + 'px', kho(khu).f, 2);
+  return new Promise((ok, hong) => khung(`<!DOCTYPE html><meta charset="utf-8"><style>body{margin:0}${css}</style><section>${h}</section>`, i => {
+    const s = i.contentDocument.querySelector('section'), H = Math.ceil(s.getBoundingClientRect().height) + 4, x = new XMLSerializer().serializeToString(s); i.remove();
+    const g = new Image();
+    g.onerror = () => hong(new Error('Không vẽ được phiếu'));
+    g.onload = () => {
+      const c = document.createElement('canvas'); c.width = W; c.height = H;
+      const t = c.getContext('2d'); t.fillStyle = '#fff'; t.fillRect(0, 0, W, H); t.drawImage(g, 0, 0);
+      const d = t.getImageData(0, 0, W, H).data, B = W / 8, out = [27, 64];
+      for (let y0 = 0; y0 < H; y0 += 200) {
+        const n = Math.min(200, H - y0); out.push(29, 118, 48, 0, B, 0, n, 0);
+        for (let y = y0; y < y0 + n; y++) for (let b = 0; b < B; b++) { let v = 0; for (let k = 0; k < 8; k++) { const p = (y * W + b * 8 + k) * 4; if (d[p] * .3 + d[p + 1] * .59 + d[p + 2] * .11 < 150) v |= 128 >> k; } out.push(v); }
+      }
+      out.push(27, 100, 1, 29, 86, 66, 0); // lệnh cắt tự đẩy giấy tới dao, chỉ thêm 1 dòng lề
+      let bin = ''; for (const v of out) bin += String.fromCharCode(v); ok(btoa(bin));
+    };
+    g.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}"><foreignObject width="100%" height="100%"><div xmlns="http://www.w3.org/1999/xhtml"><style>${css}</style>${x}</div></foreignObject></svg>`);
+  }));
+}
+const tops = x => x.tops.map(t => t.n).join(', ');
+const ten = x => esc((x.name + ' ' + x.size).trim());
+// 125000 -> "Một trăm hai mươi lăm nghìn đồng"
+function chuSo(n) {
+  const C = ['không', 'một', 'hai', 'ba', 'bốn', 'năm', 'sáu', 'bảy', 'tám', 'chín'];
+  const ba = (x, du) => {
+    const t = Math.floor(x / 100), c = Math.floor(x / 10) % 10, d = x % 10, r = [];
+    if (t || du) r.push(C[t], 'trăm');
+    if (c > 1) r.push(C[c], 'mươi'); else if (c) r.push('mười'); else if (d && r.length) r.push('lẻ');
+    if (d) r.push(d === 1 && c > 1 ? 'mốt' : d === 5 && c ? 'lăm' : C[d]);
+    return r.join(' ');
+  };
+  if (!n) return 'Không đồng';
+  const out = [];
+  for (const [v, t] of [[1e9, 'tỷ'], [1e6, 'triệu'], [1e3, 'nghìn'], [1, '']]) { const x = Math.floor(n / v) % 1000; if (x) out.push((ba(x, out.length) + ' ' + t).trim()); }
+  const r = out.join(' '); return r[0].toUpperCase() + r.slice(1) + ' đồng';
+}
+function pBill(o, tam) {
+  const s = S.settings, p = (a, b, c = '') => `<tr class="${c}"><td class="r">${a}:</td><td class="r" style="width:38%">${b}</td></tr>`, luc = tam ? S.now : o.closed;
+  return `<div class="hd"><h1>${esc(s.shop)}</h1>${s.address ? `<div class="c">${esc(s.address)}</div>` : ''}${s.phone ? `<div class="c">ĐT: ${esc(s.phone)}</div>` : ''}<div class="ke"></div>
+  <div class="c lon">${tam ? 'PHIẾU TẠM TÍNH' : 'HÓA ĐƠN BÁN HÀNG'}</div><div class="c">${tam ? '' : `Số: ${esc(o.code)} - `}${esc(o.label)}</div><div class="c">${ngay(luc)} - ${gio(luc)}</div>${o.status === 'void' ? '<div class="c lon">ĐÃ HỦY</div>' : ''}
+  <table class="mh"><tr class="dau"><td>Đơn giá</td><td class="r">SL</td><td class="r">Thành tiền</td></tr>${o.lines.map(x => `<tr><td colspan="3"><b>${ten(x)}</b>${x.tops.length ? '<br>+ ' + esc(tops(x)) : ''}</td></tr><tr><td>${f(x.price)}</td><td class="r">${x.qty}</td><td class="r">${f(x.qty * x.price)}</td></tr>`).join('')}</table>
+  <table>${o.discount ? p('Cộng tiền hàng', f(o.gross)) + p('Chiết khấu', f(o.discount)) : ''}${p('Tổng cộng', f(o.total), 'to')}${tam ? '' : (o.bank ? p('Chuyển khoản', f(o.bank)) : '') + (o.card ? p('Thẻ', f(o.card)) : '') + (o.cash ? p('Tiền khách đưa', f(o.given)) + p('Tiền thừa', f(o.given - o.cash)) : '')}</table><div class="r"><i>${chuSo(o.total)}</i></div>
+  ${tam && s.bank_info ? `<div class="ke"></div><div class="c">${esc(s.bank_info)}</div>` : ''}<div class="c b" style="margin-top:8px">${esc(s.footer)}</div></div>`;
+}
+function pTicket(t) {
+  if (!t || S.settings.kitchen_print !== '1') return [];
+  const gio1 = t.ts.slice(8, 10) + '/' + t.ts.slice(5, 7) + ' ' + gio(t.ts);
+  return MKHU.map(k => {
+    const l = t.lines.filter(x => x.khu === k);
+    return l.length && {k, h: `<div class="cb">${t.cancel ? '<h1>HỦY MÓN</h1>' : ''}<h1>${esc(t.label)}</h1><table><tr><td>${esc(KHU[k] || 'Chế biến')}</td><td class="r">${gio1}</td></tr></table><table><tr><td style="border-top:0">Thực đơn</td><td class="sl" style="border-top:0">SL</td></tr>${l.map((x, i) => `<tr><td><span class="mon">${i + 1}. ${esc(x.name + (x.size ? ' - ' + x.size : ''))}</span>${x.tops.length ? '<br>+ ' + esc(tops(x)) : ''}${x.note ? '<br><b>* ' + esc(x.note) + '</b>' : ''}</td><td class="sl mon">${x.qty}</td></tr>`).join('')}</table>${t.cancel ? `Lý do: ${esc(t.cancel)}` : ''}</div>`};
+  });
+}
+
+/* ---------- Bán hàng ---------- */
+const don = () => S.orders.find(o => o.id === cur.order);
+const noi = () => don()?.label || S.tables.find(t => t.id === cur.table)?.name || 'Mang về';
+function pBan(m) {
+  m.className = 'ban';
+  if (cur.order && !don()) cur.order = null;
+  m.innerHTML = `<section class="col"><div class="bar"><button data-v="ban" class="${view === 'ban' ? 'on2' : ''}">${demBan()}</button><button data-v="mon" class="${view === 'mon' ? 'on2' : ''}">Thực đơn</button>
+    <input id="q" placeholder="Tìm món (F1), gõ không dấu cũng được" value="${esc(q)}" autocomplete="off" style="flex:1"><button id="mv">+ Mang về</button></div><div class="chips" id="chips"></div><div class="scroll" id="list"></div></section><section class="col phieu" id="phieu"></section>`;
+  $$('[data-v]', m).forEach(b => b.onclick = () => { view = b.dataset.v; q = ''; pBan(m); });
+  $('#mv').onclick = () => { cur = {order: null, table: null}; view = 'mon'; pBan(m); };
+  const i = $('#q');
+  i.oninput = () => { q = i.value; if (view !== 'mon') { view = 'mon'; pBan(m); const n = $('#q'); n.focus(); n.setSelectionRange(q.length, q.length); } else dList(); };
+  i.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); if (e.repeat) return; const x = mon()[0]; if (x) { them(x); i.select(); } } };
+  dList(); dPhieu();
+}
+// Điểm khớp khi tìm món, 0 là không khớp. Tìm được cả bằng chữ cái đầu: "cnd" ra "Café nâu đá"
+function khop(name, k) {
+  const n = bo(name), dau = n.split(/[^a-z0-9]+/).map(w => w[0] || '').join(''), kd = k.replace(/\s+/g, '');
+  // Chữ cái đầu phải đúng thứ tự từ chữ đầu tiên của tên; gõ tên thì khớp từ đầu một chữ bất kỳ
+  return n.startsWith(k) ? 4 : dau === kd ? 3 : dau.startsWith(kd) ? 2 : (' ' + n).includes(' ' + k) ? 1 : 0;
+}
+function mon() {
+  const k = bo(q).trim(), d = new Map(S.items.map(x => [x, k ? khop(x.name, k) : 1]));
+  return S.items.filter(x => d.get(x) && (k || !grp || x.grp === grp)).sort((a, b) => d.get(b) - d.get(a) || vi(a.grp, b.grp) || vi(a.name, b.name));
+}
+function dList() {
+  const L = $('#list'), C = $('#chips'), chip = (v, t, on) => `<button data-c="${esc(v)}" class="${on ? 'on2' : ''}">${esc(t)}</button>`;
+  if (view === 'ban') {
+    const as = uniq(S.tables.map(t => t.area)).sort(vi); if (!as.includes(area)) area = '';
+    C.innerHTML = as.length > 1 ? chip('', 'Tất cả', !area) + as.map(a => chip(a, a, a === area)).join('') : '';
+    const the = (o, t) => `<button class="t ${o.length ? 'co' : ''} ${(t ? cur.table === t.id : cur.order === o[0].id) ? 'cur' : ''}" ${t ? `data-t="${t.id}"` : `data-o="${o[0].id}"`}><b>${esc(t ? t.name : o[0].label)}</b>${o.length ? `<span class="sm">${gio(o[0].opened)}${o.length > 1 ? ` · ${o.length} đơn` : ''}<br><b style="font-size:15px">${f(o.reduce((s, x) => s + x.total, 0))}</b></span>` : '<span class="sm mute">Trống</span>'}</button>`;
+    const mv = S.orders.filter(o => !o.table_id);
+    L.innerHTML = (mv.length ? `<h3>Mang về</h3><div class="grid">${mv.map(o => the([o])).join('')}</div>` : '') + as.filter(a => !area || a === area).map(a => `<h3>${esc(a)}</h3><div class="grid">${S.tables.filter(t => t.area === a).sort((x, y) => vi(x.name, y.name)).map(t => the(S.orders.filter(o => o.table_id === t.id), t)).join('')}</div>`).join('') || '<div class="trong">Chưa có bàn nào. Vào <b>Phòng bàn</b> ở thanh trên để thêm, hoặc bấm <b>+ Mang về</b>.</div>';
+    $$('[data-t]', L).forEach(b => b.onclick = () => { const id = +b.dataset.t, o = S.orders.find(x => x.table_id === id); cur = {table: id, order: o ? o.id : null}; if (!o) view = 'mon'; pBan($('#main')); });
+    $$('[data-o]', L).forEach(b => b.onclick = () => { cur = {table: null, order: +b.dataset.o}; pBan($('#main')); });
+    $$('[data-c]', C).forEach(b => b.onclick = () => { area = b.dataset.c; dList(); });
+    return;
+  }
+  const gs = uniq(S.items.map(x => x.grp)).sort(vi); if (!gs.includes(grp)) grp = '';
+  C.innerHTML = S.items.length ? chip('', 'Tất cả', !grp) + gs.map(g => chip(g, g, g === grp)).join('') : '';
+  $$('[data-c]', C).forEach(b => b.onclick = () => { grp = b.dataset.c; q = $('#q').value = ''; dList(); });
+  const o = don();
+  L.innerHTML = `<div class="grid">${mon().map(x => { const n = o ? o.lines.filter(l => l.item_id === x.id).reduce((s, l) => s + l.qty, 0) : 0; return `<div class="mw"><button class="m" data-m="${x.id}" ${x.out ? 'disabled' : ''}><span>${esc(x.name)}</span><span class="gia">${x.out ? 'Hết' : f(x.sizes[0].p) + (x.sizes.length > 1 ? ' +' : '')}</span></button>${x.out ? '' : `<button class="opt" data-p="${x.id}" title="Chọn topping, ghi chú, số lượng" aria-label="Tùy chọn ${esc(x.name)}">⋯</button>`}${n ? `<span class="n">${n}</span>` : ''}</div>`; }).join('')}</div>` + (mon().length ? '' : `<div class="trong">${S.items.length ? 'Không tìm thấy món nào.' : 'Chưa có thực đơn. Vào <b>Thực đơn</b> ở thanh trên để thêm hoặc nhập từ Excel.'}</div>`);
+  $$('[data-m]', L).forEach(b => b.onclick = () => them(S.items.find(x => x.id === +b.dataset.m)));
+  $$('[data-p]', L).forEach(b => b.onclick = () => chon(S.items.find(x => x.id === +b.dataset.p)));
+}
+const demBan = () => `Phòng bàn (${uniq(S.orders.filter(o => o.table_id).map(o => o.table_id)).length}/${S.tables.length})`;
+function ve() { $('[data-v=ban]').textContent = demBan(); dList(); dPhieu(); dNav(); }
+async function goi(d) { const r = await api('line_add', {order_id: cur.order, table_id: cur.table, ...d}); cur.order = r.order_id; ve(); }
+function them(x) { if (x.out) return toast('Món đang báo hết', 1); x.sizes.length > 1 ? chon(x) : run(() => goi({item_id: x.id})); }
+function chon(x) {
+  const T = S.items.filter(t => t.topping && !t.out && t.id !== x.id);
+  modal(x.name, `${x.sizes.length > 1 ? `<div class="chips">${x.sizes.map((s, i) => `<label><input type="radio" name="sz" style="min-height:0" value="${i}" ${i ? '' : 'checked'}> <b>${esc(s.n)}</b> ${f(s.p)}&nbsp;&nbsp;</label>`).join('')}</div>` : ''}
+    ${T.length ? `<h3>Topping</h3><div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;max-height:210px;overflow:auto;margin-bottom:12px">${T.map(t => `<label><input type="checkbox" name="tp" value="${t.id}"> ${esc(t.name)} <span class="mute">+${f(t.sizes[0].p)}</span></label>`).join('')}</div>` : ''}
+    <label class="f"><span>Ghi chú cho pha chế/bếp</span><input id="nt" list="gy" maxlength="200" autocomplete="off"><datalist id="gy"><option>Ít đá<option>Không đá<option>Ít đường<option>Không đường<option>Ít cay<option>Không cay<option>Mang về</datalist></label><label class="f"><span>Số lượng</span><input id="sl" type="number" min="1" max="999" value="1"></label>`,
+  [{t: 'Thêm vào đơn', go: d => goi({item_id: x.id, size: +($('[name=sz]:checked', d)?.value || 0), tops: $$('[name=tp]:checked', d).map(e => +e.value), note: $('#nt', d).value, qty: $('#sl', d).value})}]);
+}
+function dPhieu() {
+  const P = $('#phieu'), o = don(), an = o ? S.orders.filter(x => x.table_id && x.table_id === o.table_id) : [];
+  const moi = o ? o.lines.some(x => x.qty > x.sent) : false;
+  P.innerHTML = `<div class="ph"><b>${esc(noi())}</b><span class="sp"></span>${o ? `<span class="sm mute">Vào lúc ${gio(o.opened)}</span>` : ''}${an.length > 1 ? `<div style="width:100%" class="chips">${an.map((x, i) => `<button data-od="${x.id}" class="${x.id === o.id ? 'on2' : ''}">Đơn ${i + 1}: ${f(x.total)}</button>`).join('')}</div>` : ''}</div>
+  <div class="scroll" style="padding:0">${o ? o.lines.map(x => `<div class="ln"><span class="nm">${ten(x)}</span><span class="q"><button data-q="${x.id}" data-n="${x.qty - 1}" aria-label="Bớt">−</button><input data-s="${x.id}" value="${x.qty}" inputmode="numeric" aria-label="Số lượng"><button data-q="${x.id}" data-n="${x.qty + 1}" aria-label="Thêm">+</button></span><span class="r b">${f(x.qty * x.price)}</span><span class="d"><span>${f(x.price)}</span>${x.tops.length ? `<span>+ ${esc(tops(x))}</span>` : ''}${x.qty > x.sent ? `<span class="moi">${x.sent ? `thêm ${x.qty - x.sent} chưa báo` : 'chưa báo'}</span>` : '<span class="roi">đã báo</span>'}${x.sent ? (x.note ? `<span>* ${esc(x.note)}</span>` : '') : `<a data-gc="${x.id}" role="button" tabindex="0">${x.note ? '* ' + esc(x.note) : 'Ghi chú'}</a>`}<a data-q="${x.id}" data-n="0" role="button" tabindex="0">Xóa</a></span></div>`).join('') : '<div class="trong">Chọn món trong thực đơn để bắt đầu đơn này.</div>'}</div>
+  <div class="pf">${o?.discount ? `<div class="kv"><span>Tiền hàng</span><span>${f(o.gross)}</span></div><div class="kv"><span>Giảm giá${o.disc_type === '%' ? ` ${o.disc_value}%` : ''}</span><span>-${f(o.discount)}</span></div>` : ''}<div class="kv to"><span>Tổng cộng</span><span>${f(o?.total)}</span></div>
+  <div class="g3"><button id="bC">Chuyển/Gộp</button><button id="bT">Tách đơn</button><button id="bG">Giảm giá</button></div><div class="g2"><button id="bB" class="${moi ? 'ok' : ''}">Báo chế biến (F9)</button><button id="bP">Tạm tính (F3)</button></div><button id="bTT" class="pri" style="width:100%;margin-top:8px;height:54px;font-size:18px">Thanh toán (F4)</button></div>`;
+  if (!o) $$('.pf button', P).forEach(b => b.disabled = true);
+  $$('[data-od]', P).forEach(b => b.onclick = () => { cur.order = +b.dataset.od; ve(); });
+  $$('[data-q]', P).forEach(b => b.onclick = () => sl(+b.dataset.q, +b.dataset.n));
+  $$('[data-s]', P).forEach(i => i.onchange = () => i.value.trim() === '' ? dPhieu() : sl(+i.dataset.s, so(i.value)));
+  $$('[data-gc]', P).forEach(b => b.onclick = () => { const x = o.lines.find(l => l.id === +b.dataset.gc); ask('Ghi chú · ' + x.name, 'Ví dụ: ít đá, không cay', async v => { await api('line_note', {id: x.id, note: v}); ve(); }, x.note); });
+  $('#bC').onclick = chuyen; $('#bT').onclick = tach; $('#bG').onclick = giam; $('#bB').onclick = bao; $('#bP').onclick = tam; $('#bTT').onclick = tra;
+}
+function sl(id, n) {
+  const x = don().lines.find(l => l.id === id);
+  const go = async reason => { const r = await api('line_set', {id, qty: n, reason}); cur.order = r.order_id; ve(); print(pTicket(r.ticket)); };
+  if (n >= x.sent) return run(() => go(''));
+  dPhieu();
+  ask(`Hủy ${x.sent - n} ${x.name}`, 'Món đã báo chế biến. Lý do hủy:', go);
+}
+const bao = () => { const o = don(); if (!o) return; const again = !o.lines.some(x => x.qty > x.sent); const go = async () => { const r = await api('send', {order_id: o.id, again}); ve(); if (!again) toast('Đã báo chế biến'); print(pTicket(r.ticket)); }; again ? sure('In lại phiếu chế biến?', 'Mọi món trong đơn đều đã báo.', 'In lại', go) : run(go); };
+const tam = () => { if (!don()) return; S.settings.allow_tam === '1' ? print([pBill(don(), 1)]) : toast('In tạm tính đang tắt trong Cài đặt', 1); };
+function giam() {
+  const o = don();
+  modal('Giảm giá', `<div class="g2"><label class="f"><span>Mức giảm</span><input id="v" class="tien" inputmode="numeric" autofocus value="${o.disc_value || ''}"></label><label class="f"><span>Tính theo</span><select id="k"><option value="d">Số tiền (đ)</option><option value="%" ${o.disc_type === '%' ? 'selected' : ''}>Phần trăm (%)</option></select></label></div>`,
+    [{t: 'Áp dụng', go: async d => { await api('discount', {order_id: o.id, type: $('#k', d).value, value: so($('#v', d).value)}); ve(); }}]);
+}
+function chuyen() {
+  const o = don(), khac = S.orders.filter(x => x.id !== o.id), trong = S.tables.filter(t => !S.orders.some(x => x.table_id === t.id));
+  const d = modal(`Chuyển ${o.label} sang`, `<div style="max-height:56vh;overflow:auto"><h3>Bàn trống</h3><div class="chips" style="max-height:none">${trong.sort((a, b) => vi(a.name, b.name)).map(t => `<button type="button" data-t="${t.id}">${esc(t.name)}</button>`).join('') || 'Không còn bàn trống'}</div>${khac.length ? `<h3>Gộp vào đơn đang có khách</h3><div class="chips" style="max-height:none">${khac.map(x => `<button type="button" data-o="${x.id}">${esc(x.label)} · ${f(x.total)}</button>`).join('')}</div>${o.disc_value ? '<p class="sm mute">Khi gộp, giảm giá của đơn này sẽ bỏ, giữ giảm giá của đơn nhận.</p>' : ''}` : ''}</div>`, []);
+  const go = p => run(async () => { const r = await api('move', {order_id: o.id, ...p}); const n = S.orders.find(x => x.id === r.order_id); cur = {order: n.id, table: n.table_id}; d.close(); ve(); toast('Đã chuyển sang ' + n.label); });
+  $$('[data-t]', d).forEach(b => b.onclick = () => go({table_id: +b.dataset.t})); $$('[data-o]', d).forEach(b => b.onclick = () => go({to_order: +b.dataset.o}));
+}
+function tach() {
+  const o = don();
+  modal('Tách đơn ' + o.label, `<p class="mute">Nhập số lượng chuyển sang đơn mới.</p><table>${o.lines.map(x => `<tr><td>${ten(x)}</td><td class="mute">có ${x.qty}</td><td class="r"><input type="number" data-l="${x.id}" min="0" max="${x.qty}" value="0" style="width:84px"></td></tr>`).join('')}</table>${o.disc_value ? '<p class="sm mute">Giảm giá vẫn nằm ở đơn cũ.</p>' : ''}`,
+    [{t: 'Tách', go: async d => { const r = await api('split', {order_id: o.id, qty: Object.fromEntries($$('[data-l]', d).map(i => [i.dataset.l, i.value]))}); cur.order = r.order_id; ve(); }}]);
+}
+function tra() {
+  const o = don(); if (!o) return;
+  if (!S.shift) return moCa();
+  const T = o.total, chips = uniq([T, ...[10000, 50000, 100000, 200000, 500000].map(n => Math.ceil(T / n) * n)]).sort((a, b) => a - b);
+  let k = 'cash';
+  modal('Thanh toán · ' + o.label, `<div class="kv to"><span>Khách phải trả</span><span>${f(T)}</span></div><div class="g2" style="grid-template-columns:repeat(4,1fr);margin:12px 0" id="kk">${[['cash', 'Tiền mặt'], ['bank', 'Chuyển khoản'], ['card', 'Thẻ'], ['mix', 'Kết hợp']].map(x => `<button type="button" data-k="${x[0]}" style="padding:6px">${x[1]}</button>`).join('')}</div>
+    <div id="mx" class="g2"><label class="f"><span>Chuyển khoản</span><input id="bk" class="tien" inputmode="numeric"></label><label class="f"><span>Thẻ</span><input id="cd" class="tien" inputmode="numeric"></label></div>
+    <div id="cs"><label class="f"><span>Tiền mặt khách đưa <span id="can"></span></span><input id="gv" class="tien" inputmode="numeric" autofocus style="font-size:22px;font-weight:700"></label><div class="chips" id="nh">${chips.map(c => `<button type="button" data-g="${c}">${f(c)}</button>`).join('')}</div><div class="kv b"><span>Trả lại khách</span><span id="tl"></span></div></div><div id="nk" class="mute">${esc(S.settings.bank_info)}</div><p><label><input type="checkbox" id="in" ${localStorage.pos_in === '0' ? '' : 'checked'}> In hóa đơn</label></p>`,
+  [{t: 'Hoàn tất', go: async d => {
+    const v = tinh(d), g = so($('#gv', d).value);
+    if (v.cash < 0) { toast('Chuyển khoản và thẻ lớn hơn số phải thu', 1); return false; }
+    if (v.cash > 0 && g && g < v.cash) { toast('Tiền khách đưa chưa đủ', 1); return false; }
+    const pr = $('#in', d).checked; localStorage.pos_in = pr ? '1' : '0';
+    const r = await api('pay', {order_id: o.id, total: T, bank: v.bank, card: v.card, given: v.cash > 0 ? g : 0});
+    cur = {order: null, table: null}; view = 'ban'; q = ''; pBan($('#main')); dNav();
+    toast(`${r.bill.code} đã thu ${f(r.bill.total)}` + (r.bill.given > r.bill.cash ? `, trả lại ${f(r.bill.given - r.bill.cash)}` : ''));
+    print([pr && pBill(r.bill), ...pTicket(r.ticket)]);
+  }}], d => {
+    const ve2 = () => { const v = tinh(d), g = so($('#gv', d).value); $$('[data-k]', d).forEach(b => b.classList.toggle('on2', b.dataset.k === k)); $('#mx', d).style.display = k === 'mix' ? '' : 'none'; $('#nh', d).style.display = k === 'cash' ? '' : 'none'; $('#cs', d).style.display = k === 'cash' || k === 'mix' ? '' : 'none'; $('#nk', d).style.display = k === 'bank' || k === 'mix' ? '' : 'none'; $('#can', d).textContent = `(cần ${f(Math.max(v.cash, 0))}, để trống nếu đưa đủ)`; $('#tl', d).textContent = f(Math.max((g || v.cash) - v.cash, 0)); };
+    $$('[data-k]', d).forEach(b => b.onclick = () => { k = b.dataset.k; ve2(); });
+    $$('[data-g]', d).forEach(b => b.onclick = () => { $('#gv', d).value = f(+b.dataset.g); ve2(); });
+    d.addEventListener('input', ve2); ve2();
+  });
+  function tinh(d) { const bank = k === 'bank' ? T : k === 'mix' ? so($('#bk', d).value) : 0, card = k === 'card' ? T : k === 'mix' ? so($('#cd', d).value) : 0; return {bank, card, cash: T - bank - card}; }
+}
+
+/* ---------- Màn hình chế biến ---------- */
+function pBep(m) {
+  m.innerHTML = `<div class="bar"><h1>Đang chờ chế biến</h1><span class="mute">Tự cập nhật mỗi 5 giây. Món báo trước nằm trên.</span></div><div class="bep">${MKHU.filter(k => KHU[k] || S.kitchen.some(x => x.khu === k)).map(k => { const l = S.kitchen.filter(x => x.khu === k); return `<div class="phieu"><div class="ph"><b>${esc(KHU[k] || 'Khu đã xóa')}</b><span class="sp"></span><span>${l.reduce((s, x) => s + x.sent - x.done, 0)} món</span></div>${l.map(x => `<div class="ln"><span class="sl">${x.sent - x.done}</span><span><b>${ten(x)}</b>${x.tops.length ? `<br><span class="sm">+ ${esc(tops(x))}</span>` : ''}${x.note ? `<br><span class="moi">* ${esc(x.note)}</span>` : ''}<br><span class="sm mute">${esc(x.label)} · ${gio(x.sent_at)} · ${Math.max(0, Math.round((new Date(S.now.replace(' ', 'T')) - new Date(x.sent_at.replace(' ', 'T'))) / 60000))} phút</span></span><button class="ok" data-d="${x.id}">Xong</button></div>`).join('') || '<div class="trong">Không có món chờ</div>'}</div>`; }).join('')}</div>`;
+  $$('[data-d]', m).forEach(b => b.onclick = () => run(async () => { await api('done', {id: +b.dataset.d}); pBep(m); }));
+}
+
+/* ---------- Hóa đơn ---------- */
+let kh = {from: iso(), to: iso()};
+function loc(reload) {
+  const D = [['Hôm nay', 0, 0], ['Hôm qua', -1, -1], ['7 ngày', -6, 0], ['Tháng này', null, 0]];
+  setTimeout(() => {
+    $$('[data-kh]').forEach(b => b.onclick = () => { const x = D[b.dataset.kh]; kh = {from: x[1] === null ? iso().slice(0, 8) + '01' : iso(x[1]), to: iso(x[2])}; reload(); });
+    ['from', 'to'].forEach(k => $('#k' + k).onchange = e => { if (e.target.value) { kh[k] = e.target.value; reload(); } });
+  });
+  return D.map((x, i) => `<button data-kh="${i}">${x[0]}</button>`).join('') + `<input type="date" id="kfrom" value="${kh.from}" aria-label="Từ ngày"> đến <input type="date" id="kto" value="${kh.to}" aria-label="Đến ngày">`;
+}
+async function pHD(m) {
+  const L = await api('bills', kh), ok = L.filter(o => o.status === 'paid');
+  m.innerHTML = `<div class="bar"><h1>Hóa đơn</h1>${loc(() => pHD(m))}<span class="sp"></span><input id="hq" placeholder="Tìm số hóa đơn, bàn"></div><div class="card"><p>${ok.length} hóa đơn, tổng <b>${f(ok.reduce((s, o) => s + o.total, 0))}</b></p><div class="tw"><table><thead><tr><th>Số<th>Bàn<th>Giờ thu<th class="r">Tiền hàng<th class="r">Giảm<th class="r">Tổng<th>Hình thức</tr></thead><tbody>${L.map(o => `<tr class="go ${o.status === 'void' ? 'huy' : ''}" data-id="${o.id}"><td>${o.code}<td>${esc(o.label)}<td>${ngay(o.closed)} ${gio(o.closed)}<td class="r">${f(o.gross)}<td class="r">${f(o.discount)}<td class="r b">${f(o.total)}<td>${[o.cash && 'Tiền mặt', o.bank && 'Chuyển khoản', o.card && 'Thẻ'].filter(Boolean).join(', ')}</tr>`).join('')}</tbody></table>${L.length ? '' : '<div class="trong">Không có hóa đơn trong khoảng này</div>'}</div></div>`;
+  $('#hq').oninput = e => $$('[data-id]', m).forEach(r => r.hidden = !bo(r.textContent).includes(bo(e.target.value)));
+  $$('[data-id]', m).forEach(r => r.onclick = () => run(async () => {
+    const o = await api('bill', {id: +r.dataset.id});
+    const bt = [{t: 'In lại', go: () => { print([pBill(o)]); }}];
+    if (o.status === 'paid' && S.shift?.id === o.shift_id) bt.push({t: 'Hủy hóa đơn', c: 'bad', go: () => { setTimeout(() => ask('Hủy ' + o.code, 'Lý do hủy (tiền sẽ trừ khỏi ca):', async v => { await api('void', {id: o.id, reason: v}); toast('Đã hủy ' + o.code); await pHD(m); })); }});
+    modal(`${o.code} · ${o.label}`, `${o.status === 'void' ? `<p class="bad">Đã hủy: ${esc(o.void_reason)}</p>` : ''}<table>${o.lines.map(x => `<tr><td>${ten(x)}${x.tops.length ? `<br><span class="sm mute">+ ${esc(tops(x))}</span>` : ''}<td class="r">${x.qty} x ${f(x.price)}<td class="r b">${f(x.qty * x.price)}</tr>`).join('')}</table>${o.discount ? `<div class="kv"><span>Giảm giá</span><span>-${f(o.discount)}</span></div>` : ''}<div class="kv to"><span>Tổng</span><span>${f(o.total)}</span></div>`, bt);
+  }));
+}
+
+/* ---------- Ca & két ---------- */
+const moCa = () => modal('Mở ca', `<p class="mute">Cần mở ca trước khi thu tiền.</p><label class="f"><span>Người thu ngân</span><input id="w" autofocus value="${esc(localStorage.pos_who || '')}"></label><label class="f"><span>Tiền mặt có sẵn trong két</span><input id="st" class="tien" inputmode="numeric" value="0"></label>`, [{t: 'Mở ca', go: async d => { await api('shift_open', {who: $('#w', d).value, start: so($('#st', d).value)}); localStorage.pos_who = $('#w', d).value; toast('Đã mở ca'); route(); }}]);
+const dong = (a, b, c = '') => `<div class="kv ${c}"><span>${a}</span><span>${b}</span></div>`;
+const tomCa = u => dong('Số hóa đơn', u.n) + dong('Doanh thu', f(u.total)) + dong('Trong đó chuyển khoản', f(u.bank)) + dong('Trong đó thẻ', f(u.card)) + '<hr>' + dong('Tiền đầu ca', f(u.start)) + dong('Thu tiền mặt bán hàng', f(u.cash)) + dong('Thu khác', f(u.thu)) + dong('Chi ra', '-' + f(u.chi)) + dong('Tiền mặt phải có', f(u.expected), 'b');
+const pCa = x => `<div class="c lon">PHIẾU CHỐT CA</div><div class="c">${esc(x.who)}</div><div class="c">${gio(x.opened)} ${ngay(x.opened)} đến ${gio(x.closed)} ${ngay(x.closed)}</div><hr><table>${[['Số hóa đơn', x.sum.n], ['Doanh thu', f(x.sum.total)], ['Chuyển khoản', f(x.sum.bank)], ['Thẻ', f(x.sum.card)], ['Giảm giá', f(x.sum.discount)], ['Tiền đầu ca', f(x.sum.start)], ['Tiền mặt bán hàng', f(x.sum.cash)], ['Thu khác', f(x.sum.thu)], ['Chi ra', f(x.sum.chi)], ['Phải có', f(x.sum.expected)], ['Đếm được', f(x.counted)], ['Chênh lệch', f(x.counted - x.sum.expected)]].map(r => `<tr><td>${r[0]}</td><td class="r">${r[1]}</td></tr>`).join('')}</table>${x.note ? `<hr>${esc(x.note)}` : ''}`;
+async function pCaKet(m) {
+  const L = await api('shifts'), s = S.shift;
+  const lech = x => { const v = x.counted - x.sum.expected; return `<td class="r b ${v ? 'bad' : 'roi'}">${v > 0 ? '+' : ''}${f(v)}`; };
+  m.innerHTML = `<div class="bar"><h1>Ca & két</h1><span class="sp"></span>${s ? '<button id="cT">+ Thu khác</button><button id="cC">− Chi ra</button><button id="cD" class="pri">Chốt ca</button>' : '<button id="cM" class="pri">Mở ca</button>'}</div>
+  ${s ? `<div class="two"><div class="card"><b>Ca của ${esc(s.who)}</b>, mở lúc ${gio(s.opened)} ${ngay(s.opened)}<hr>${tomCa(s.sum)}</div><div class="card"><b>Thu chi trong ca</b>${s.sum.moves.length ? `<table>${s.sum.moves.map(x => `<tr><td>${gio(x.ts)}<td>${esc(x.note)}<td class="r ${x.kind === 'chi' ? 'bad' : 'roi'}">${x.kind === 'chi' ? '-' : '+'}${f(x.amount)}</tr>`).join('')}</table>` : '<p class="mute">Chưa có khoản nào.</p>'}</div></div>` : '<div class="card trong">Chưa mở ca. Mở ca để bắt đầu thu tiền.</div>'}
+  <div class="card"><b>Các ca đã chốt</b><div class="tw"><table><tr><th>Ca<th>Thu ngân<th class="r">Hóa đơn<th class="r">Doanh thu<th class="r">Chuyển khoản, thẻ<th class="r">Phải có<th class="r">Đếm được<th class="r">Lệch<th></tr>${L.map((x, i) => `<tr><td>${ngay(x.opened)} ${gio(x.opened)} đến ${gio(x.closed)}<td>${esc(x.who)}<td class="r">${x.sum.n}<td class="r">${f(x.sum.total)}<td class="r">${f(x.sum.bank + x.sum.card)}<td class="r">${f(x.sum.expected)}<td class="r">${f(x.counted)}${lech(x)}<td><button data-in="${i}">In</button></tr>`).join('')}</table></div></div>`;
+  $$('[data-in]', m).forEach(b => b.onclick = () => print([pCa(L[b.dataset.in])]));
+  if (!s) return void ($('#cM').onclick = moCa);
+  const tc = (kind, t) => modal(t, `<label class="f"><span>Số tiền mặt</span><input id="v" class="tien" inputmode="numeric" autofocus></label><label class="f"><span>Lý do</span><input id="n"></label>`, [{t: 'Ghi', go: async d => { await api('cash_move', {kind, amount: so($('#v', d).value), note: $('#n', d).value}); await pCaKet(m); }}]);
+  $('#cT').onclick = () => tc('thu', 'Thu khác'); $('#cC').onclick = () => tc('chi', 'Chi ra từ két');
+  $('#cD').onclick = () => modal('Chốt ca', `${S.orders.length ? `<p class="moi">Còn ${S.orders.length} đơn chưa thanh toán. Các đơn này sẽ tính vào ca sau.</p>` : ''}<label class="f"><span>Tiền mặt đếm được trong két</span><input id="v" class="tien" inputmode="numeric" autofocus></label><label class="f"><span>Ghi chú</span><input id="n"></label><p class="sm mute">Sau khi chốt sẽ không hủy được hóa đơn của ca này.</p>`, [{t: 'Chốt ca và in phiếu', go: async d => { const v = $('#v', d).value.trim(); await api('shift_close', {counted: v === '' ? '' : so(v), note: $('#n', d).value}); await pCaKet(m); dNav(); print([pCa((await api('shifts'))[0])]); }}]);
+}
+
+/* ---------- Báo cáo ---------- */
+function csv(name, rows) { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['﻿' + rows.map(r => r.map(c => `"${String(c ?? '').replace(/^([=+@-])(?!\d)/, "'$1").replace(/"/g, '""')}"`).join(',')).join('\r\n')], {type: 'text/csv'})); a.download = name + '.csv'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000); }
+async function pBC(m) {
+  const r = await api('report', kh);
+  const bang = (t, L, dv, g = k => esc(k)) => { const mx = Math.max(1, ...L.map(x => x.v)); return `<div class="card"><b>${t}</b><div class="tw" style="max-height:380px"><table>${L.map(x => `<tr><td style="width:40%">${g(x.k)}<td style="width:34%"><div class="thanh" style="width:${x.v / mx * 100}%"></div><td class="r mute" style="white-space:nowrap">${f(x.n)} ${dv}<td class="r b">${f(x.v)}</tr>`).join('') || '<tr><td class="mute">Chưa có số liệu</tr>'}</table></div></div>`; };
+  m.innerHTML = `<div class="bar"><h1>Báo cáo</h1>${loc(() => pBC(m))}<span class="sp"></span><button id="xe">Xuất Excel</button></div><div class="stats">${[['Doanh thu', r.total], ['Số hóa đơn', r.n], ['Trung bình mỗi hóa đơn', r.n ? r.total / r.n : 0], ['Tiền mặt', r.cash], ['Chuyển khoản', r.bank], ['Thẻ', r.card], ['Giảm giá', r.discount]].map(x => `<div class="card"><span class="sm mute">${x[0]}</span><b>${f(x[1])}</b></div>`).join('')}</div>
+  <div class="two">${bang('Món bán chạy', r.items, '')}${bang('Theo nhóm món', r.grps, '')}${bang('Theo ngày', r.days, 'HĐ', ngay)}${bang('Theo giờ thu tiền', r.hours, 'HĐ', k => k + ':00')}${bang('Theo bàn', r.tables, 'HĐ')}<div class="card"><b>Món hủy sau khi báo chế biến</b><div class="tw" style="max-height:380px"><table>${r.cancels.map(x => `<tr><td>${ngay(x.ts)} ${gio(x.ts)}<td>${esc(x.label)}<td>${x.qty} ${esc(x.name)}<td>${esc(x.reason)}<td class="r">${f(x.amount)}</tr>`).join('') || '<tr><td class="mute">Không có</tr>'}</table></div><hr><b>Hóa đơn hủy</b><table>${r.voids.map(x => `<tr><td>${x.code}<td>${esc(x.void_reason)}<td class="r">${f(x.total)}</tr>`).join('') || '<tr><td class="mute">Không có</tr>'}</table></div></div><p class="sm mute">Doanh thu tính theo ngày mở ca, nên khách thanh toán sau nửa đêm vẫn vào ngày của ca đó. Tiền theo món chưa trừ giảm giá.</p>`;
+  $('#xe').onclick = () => csv(`bao-cao_${kh.from}_${kh.to}`, [['Doanh thu', r.total], ['Số hóa đơn', r.n], ['Tiền mặt', r.cash], ['Chuyển khoản', r.bank], ['Thẻ', r.card], ['Giảm giá', r.discount], [], ['Ngày', 'Hóa đơn', 'Doanh thu'], ...r.days.map(x => [ngay(x.k), x.n, x.v]), [], ['Món', 'Số lượng', 'Thành tiền'], ...r.items.map(x => [x.k, x.n, x.v])]);
+}
+
+/* ---------- Thực đơn ---------- */
+let tq = '';
+const khuSel = (id, v) => `<select ${id}>${Object.entries(KHU).map(([k, t]) => `<option value="${k}" ${k === v ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select>`;
+function pTD(m) {
+  m.innerHTML = `<div class="bar"><h1>Thực đơn</h1><input id="tq" placeholder="Tìm món, nhóm" value="${esc(tq)}"><span class="mute">${S.items.length} món</span><span class="sp"></span><button id="tN">Nhập từ Excel</button><button id="tT" class="pri">+ Thêm món</button></div><div class="card"><table><thead><tr><th>Món<th>Nhóm<th>Giá<th>Báo về<th>Tình trạng<th></tr></thead><tbody>${[...S.items].sort((a, b) => vi(a.grp, b.grp) || vi(a.name, b.name)).map(x => `<tr data-r="${x.id}"><td class="b">${esc(x.name)}${x.topping ? ' <span class="sm mute">topping</span>' : ''}<td>${esc(x.grp)}<td>${x.sizes.map(s => (s.n ? esc(s.n) + ' ' : '') + f(s.p)).join(' · ')}<td>${esc(KHU[x.khu] || 'Chưa chọn')}<td><button data-h="${x.id}" class="${x.out ? 'bad' : ''}">${x.out ? 'Đang hết' : 'Còn bán'}</button><td class="r"><button data-e="${x.id}">Sửa</button></tr>`).join('')}</tbody></table>${S.items.length ? '' : '<div class="trong">Chưa có món nào. Cách nhanh nhất: xuất danh sách hàng hóa từ phần mềm đang dùng ra Excel, rồi bấm <b>Nhập từ Excel</b>.</div>'}</div>`;
+  const lc = () => $$('[data-r]', m).forEach(r => r.hidden = !bo(r.textContent).includes(bo(tq)));
+  $('#tq').oninput = e => { tq = e.target.value; lc(); }; lc();
+  $('#tT').onclick = () => suaMon(); $('#tN').onclick = nhap;
+  $$('[data-e]', m).forEach(b => b.onclick = () => suaMon(S.items.find(x => x.id === +b.dataset.e)));
+  $$('[data-h]', m).forEach(b => b.onclick = () => run(async () => { const x = S.items.find(i => i.id === +b.dataset.h); await api('item_out', {id: x.id, out: !x.out}); const y = $('#main').scrollTop; pTD(m); $('#main').scrollTop = y; }));
+}
+function suaMon(x) {
+  const s = x ? x.sizes : [{n: '', p: ''}], bt = [{t: 'Lưu', go: async d => {
+    const sizes = $$('[data-sz]', d).map(r => ({n: $('.sn', r).value, p: $('.sp2', r).value})).filter(v => v.p.trim() !== '').map(v => ({n: v.n, p: so(v.p)}));
+    await api('item_save', {id: x?.id, name: $('#n', d).value, grp: $('#g', d).value, khu: $('#k', d).value, sizes, topping: $('#tp', d).checked}); pTD($('#main'));
+  }}];
+  if (x) bt.push({t: 'Xóa món', c: 'bad', go: () => { setTimeout(() => sure('Xóa món?', `"${x.name}" sẽ không còn trong thực đơn. Hóa đơn cũ vẫn giữ nguyên.`, 'Xóa', async () => { await api('item_delete', {id: x.id}); pTD($('#main')); })); }});
+  const dg = v => `<div data-sz class="g2" style="margin:0 0 8px"><input class="sn" placeholder="Cỡ (bỏ trống nếu chỉ có 1)" value="${esc(v.n)}"><input class="sp2 tien" inputmode="numeric" placeholder="Giá" value="${esc(v.p)}"></div>`;
+  modal(x ? 'Sửa món' : 'Thêm món', `<label class="f"><span>Tên món</span><input id="n" autofocus value="${esc(x?.name)}"></label><div class="g2"><label class="f"><span>Nhóm</span><input id="g" list="gl" value="${esc(x?.grp)}"><datalist id="gl">${uniq(S.items.map(i => i.grp)).map(g => `<option>${esc(g)}`).join('')}</datalist></label><label class="f"><span>Báo chế biến về</span>${khuSel('id="k"', x ? x.khu : 'pc')}</label></div><span class="sm mute">Giá bán</span><div id="sz">${s.map(dg).join('')}</div><button type="button" id="as">+ Thêm cỡ</button><p><label><input type="checkbox" id="tp" ${x?.topping ? 'checked' : ''}> Đây là topping (chọn kèm món khác)</label></p>`, bt, d => { $('#as', d).onclick = () => { $('#sz', d).insertAdjacentHTML('beforeend', dg({n: '', p: ''})); tien($('#sz', d).lastElementChild.querySelector('.tien')); }; });
+}
+function docBang(t) {
+  t = t.replace(/^﻿/, ''); const l1 = t.split('\n')[0], sep = l1.includes('\t') ? '\t' : l1.split(';').length > l1.split(',').length ? ';' : ',';
+  const out = [[]]; let c = '', qd = false;
+  for (let i = 0; i < t.length; i++) { const h = t[i]; if (qd) { if (h === '"') { if (t[i + 1] === '"') { c += '"'; i++; } else qd = false; } else c += h; } else if (h === '"' && !c) qd = true; else if (h === sep) { out.at(-1).push(c.trim()); c = ''; } else if (h === '\n') { out.at(-1).push(c.trim()); c = ''; out.push([]); } else if (h !== '\r') c += h; }
+  out.at(-1).push(c.trim()); return out.filter(r => r.some(Boolean));
+}
+function nhap() {
+  let L = [];
+  modal('Nhập thực đơn từ Excel', `<p>Mở file Excel, bôi đen cả bảng <b>kèm dòng tiêu đề</b>, Ctrl+C rồi dán vào ô dưới. Cần có cột <b>Tên</b> và <b>Giá bán</b>, nên có cột <b>Nhóm</b>.</p><label class="f"><textarea id="p" rows="5" autofocus placeholder="Dán vào đây"></textarea></label><p>hoặc chọn file CSV: <input type="file" id="fl" accept=".csv,.txt"></p><div id="kq"></div>`, [{t: 'Nhập', go: async d => {
+    if (!L.length) { toast('Chưa đọc được món nào', 1); return false; }
+    const G = Object.fromEntries($$('[data-g]', d).map(r => [r.dataset.g, {khu: $('select', r).value, topping: $('input', r).checked}]));
+    const r = await api('items_import', {rows: L.map(x => ({...x, ...G[x.grp]}))}); toast(`Thêm ${r.added} món, cập nhật ${r.updated} món`); pTD($('#main'));
+  }}], d => {
+    const doc = () => {
+      const R = docBang($('#p', d).value), H = (R[0] || []).map(bo), tim = (...k) => { for (const w of k) { const i = H.findIndex(h => h.includes(w)); if (i >= 0) return i; } return -1; };
+      const n = tim('ten hang', 'ten mon', 'ten'), p = tim('gia ban', 'don gia', 'gia'), g = tim('nhom', 'loai'); L = [];
+      if (n < 0 || p < 0) { $('#kq', d).innerHTML = R.length ? '<p class="bad">Không thấy cột Tên và Giá bán ở dòng đầu tiên.</p>' : ''; return; }
+      let boqua = 0;
+      for (const r of R.slice(1)) { const raw = (r[p] || '').replace(/[.,]\d{1,2}$/, ''); if (!r[n] || !/\d/.test(raw)) { boqua++; continue; } L.push({name: r[n], grp: (g >= 0 && r[g]) || 'Khác', sizes: [{n: '', p: so(raw)}]}); }
+      $('#kq', d).innerHTML = `<p><b>Đọc được ${L.length} món.</b>${boqua ? ` Bỏ qua ${boqua} dòng thiếu tên hoặc giá.` : ''} Chọn nơi làm cho từng nhóm:</p><div class="tw" style="max-height:220px"><table>${uniq(L.map(x => x.grp)).map(k => `<tr data-g="${esc(k)}"><td>${esc(k)}<td>${khuSel('', 'pc')}<td><label><input type="checkbox" ${/topping/i.test(k) ? 'checked' : ''}> topping</label></tr>`).join('')}</table></div><p class="sm mute">Món trùng tên sẽ được cập nhật giá và nhóm.</p>`;
+    };
+    $('#p', d).oninput = doc; $('#fl', d).onchange = async e => { if (e.target.files[0]) { $('#p', d).value = await e.target.files[0].text(); doc(); } };
+  });
+}
+
+/* ---------- Phòng bàn, cài đặt ---------- */
+function pPB(m) {
+  m.innerHTML = `<div class="bar"><h1>Phòng bàn</h1><span class="sp"></span><button id="b1">+ Thêm một bàn</button><button id="bn" class="pri">+ Thêm nhiều bàn</button></div>${uniq(S.tables.map(t => t.area)).sort(vi).map(a => `<div class="card"><b>${esc(a)}</b><div class="chips" style="max-height:none;margin:10px 0 0">${S.tables.filter(t => t.area === a).sort((x, y) => vi(x.name, y.name)).map(t => `<button data-t="${t.id}">${esc(t.name)}</button>`).join('')}</div></div>`).join('') || '<div class="card trong">Chưa có bàn nào. Bấm <b>Thêm nhiều bàn</b>, ví dụ từ số 1 đến 14 cho khu Nhà.</div>'}`;
+  const kv = v => `<label class="f"><span>Khu vực</span><input id="a" list="al" value="${esc(v)}"><datalist id="al">${uniq(S.tables.map(t => t.area)).map(a => `<option>${esc(a)}`).join('')}</datalist></label>`;
+  const sua = t => modal(t ? 'Sửa bàn' : 'Thêm bàn', `<label class="f"><span>Tên bàn</span><input id="n" autofocus value="${esc(t?.name)}"></label>${kv(t?.area || 'Nhà')}`, [{t: 'Lưu', go: async d => { await api('table_save', {id: t?.id, name: $('#n', d).value, area: $('#a', d).value}); pPB(m); }}, ...(t ? [{t: 'Xóa bàn', c: 'bad', go: async () => { await api('table_delete', {id: t.id}); pPB(m); }}] : [])]);
+  $('#b1').onclick = () => sua(); $$('[data-t]', m).forEach(b => b.onclick = () => sua(S.tables.find(t => t.id === +b.dataset.t)));
+  $('#bn').onclick = () => modal('Thêm nhiều bàn', `<div class="g2"><label class="f"><span>Từ bàn số</span><input id="s" type="number" min="1" value="1" autofocus></label><label class="f"><span>Đến bàn số</span><input id="e" type="number" min="1" value="14"></label></div>${kv('Nhà')}`, [{t: 'Thêm', go: async d => { await api('tables_add', {start: $('#s', d).value, end: $('#e', d).value, area: $('#a', d).value}); pPB(m); }}]);
+}
+async function pCD(m) {
+  const P = await api('printers'), s = S.settings;
+  const o = (k, t, ph = '') => `<label class="f"><span class="sm mute">${t}</span><input name="${k}" value="${esc(s[k])}" placeholder="${ph}" style="width:100%;margin-bottom:12px"></label>`;
+  const bat = (k, t) => `<p><label><input type="checkbox" data-bat="${k}" ${s[k] === '1' ? 'checked' : ''}> ${t}</label></p>`;
+  const giay = k => `<select name="${k}">${Object.entries(KHO).map(([v, x]) => `<option value="${v}" ${s[k] === v ? 'selected' : ''}>${x[0]}</option>`).join('')}</select>`;
+  const may = k => { const v = s[k], lan = /^[\d.]+$/.test(v); return `<div data-may="${k}" style="display:flex;gap:8px;flex-wrap:wrap"><select style="flex:1;min-width:170px" aria-label="Máy in"><option value="">${k === 'prn_bill' ? 'Hỏi mỗi lần in' : 'Dùng máy in hóa đơn'}</option>${P.map(x => `<option ${x === v ? 'selected' : ''}>${esc(x)}</option>`).join('')}${v && !lan && !P.includes(v) ? `<option selected value="${esc(v)}">${esc(v)} (máy này chưa cài)</option>` : ''}<option value="lan" ${lan ? 'selected' : ''}>Máy in LAN, nhập IP…</option></select><input value="${lan ? esc(v) : ''}" placeholder="192.168.1.100" aria-label="IP máy in" style="width:150px" ${lan ? '' : 'hidden'}><button type="button">In thử</button></div>`; };
+  m.innerHTML = `<div class="bar"><h1>Cài đặt</h1></div><form><div class="two"><div class="card"><h2 style="margin-top:0;font-size:18px">Thông tin quán</h2>${o('shop', 'Tên quán in trên hóa đơn')}${o('address', 'Địa chỉ')}${o('phone', 'Điện thoại')}${o('bank_info', 'Thông tin chuyển khoản (in trên phiếu tạm tính)', 'Ngân hàng, số tài khoản, tên')}${o('footer', 'Lời cuối hóa đơn')}</div>
+  <div class="card"><h2 style="margin-top:0;font-size:18px">In ấn</h2>${bat('allow_tam', 'Cho in phiếu tạm tính')}${bat('kitchen_print', 'In phiếu ra giấy khi báo chế biến')}${bat('send_on_pay', 'Tự báo chế biến món chưa báo khi thanh toán')}
+    <h3>Hóa đơn</h3>${may('prn_bill')}<p>Khổ giấy ${giay('paper')}</p>
+    <h3>Khu chế biến</h3>${MKHU.map((k, i) => `<div style="margin-bottom:12px"><input name="ten_${k}" value="${esc(s['ten_' + k])}" placeholder="Khu ${i + 1} (không dùng)" aria-label="Tên khu ${i + 1}" style="width:100%;margin-bottom:6px;font-weight:600">${may('prn_' + k)}</div>`).join('')}<p>Khổ giấy phiếu chế biến ${giay('paper_bep')}</p></div></div>
+  <p><label><input type="checkbox" id="tumo" ${S.autostart ? 'checked' : ''}> Tự mở phần mềm khi bật máy</label></p>
+  <button class="pri">Lưu cài đặt</button> <button type="button" id="sl">Sao lưu dữ liệu ngay</button>${S.update ? ' <button type="button" id="cn">Cập nhật phần mềm</button>' : ''}<p class="mute sm">Phiên bản ${esc(S.version)}</p></form>`;
+  const lay = d => { const v = $('select', d).value; return v === 'lan' ? $('input', d).value.trim() : v; };
+  $$('[data-may]', m).forEach(d => {
+    $('select', d).onchange = e => { const i = $('input', d); i.hidden = e.target.value !== 'lan'; if (!i.hidden) i.focus(); };
+    $('button', d).onclick = () => { const to = lay(d); if (!to) return toast('Hãy chọn máy in trước', 1); toast('Đang gửi tới ' + to); inThang(to, `<h1>${esc(s.shop)}</h1><hr><div class="c lon">IN THỬ THÀNH CÔNG</div><div class="c">${esc(to)}</div><hr>Cà phê nâu đá, Mì cay bò Mỹ, Trà đào cam sả<table><tr><td>Tổng cộng</td><td class="r">125,000</td></tr></table>`, d.dataset.may === 'prn_bill' ? '' : 'bep'); };
+  });
+  $('form', m).onsubmit = e => { e.preventDefault(); run(async () => {
+    const v = Object.fromEntries(new FormData(e.target));
+    $$('[data-bat]', m).forEach(x => { v[x.dataset.bat] = x.checked ? '1' : '0'; });
+    for (const d of $$('[data-may]', m)) { v[d.dataset.may] = lay(d); if ($('select', d).value === 'lan' && !lay(d)) return toast('Hãy nhập IP máy in LAN', 1); }
+    const thieu = MKHU.find(k => !v['ten_' + k].trim() && S.items.some(x => x.khu === k));
+    if (thieu) return toast(`Khu "${KHU[thieu] || thieu}" còn món đang dùng nên không để trống tên được`, 1);
+    await api('settings', v); toast('Đã lưu'); dNav();
+  }); };
+  $('#tumo').onchange = e => run(async () => { try { await api('autostart', {on: e.target.checked}); toast(S.autostart ? 'Đã bật: mở máy là phần mềm tự chạy' : 'Đã tắt tự mở'); } finally { e.target.checked = S.autostart; } });
+  if ($('#cn')) $('#cn').onclick = () => run(async () => {
+    toast('Đang kiểm tra bản mới…'); const r = await goiMay('update_check');
+    if (!r.moi) return toast('Máy đang dùng bản mới nhất (' + S.version + ')');
+    modal('Có bản mới ' + r.version, `<p style="white-space:pre-line">${esc(r.note)}</p><p class="mute">Máy đang dùng bản ${esc(S.version)}. Phần mềm tự sao lưu dữ liệu, cập nhật rồi mở lại, mất khoảng 1 phút. Hãy chọn lúc vắng khách.</p>`, [{t: 'Cập nhật', go: async () => {
+      toast('Đang cập nhật, đừng tắt máy…'); await goiMay('update');
+      for (let i = 0; i < 40; i++) { await new Promise(r => setTimeout(r, 1000)); try { const j = await (await fetch('/api', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: '{"action":"state"}'})).json(); if (j.state.version === r.version) return location.reload(); } catch (e) {} }
+      toast('Đã cập nhật. Hãy đóng cửa sổ đen rồi mở lại file Chay.bat.', 1);
+    }}]);
+  });
+  $('#sl').onclick = () => run(async () => { const r = await api('backup'); modal('Đã sao lưu', `<p style="word-break:break-all">${esc(r.path)}</p>`, []); });
+}
+
+/* ---------- Khung ---------- */
+const TRANG = {ban: ['Bán hàng', pBan], bep: ['Chế biến', pBep], 'hoa-don': ['Hóa đơn', pHD], ca: ['Ca & két', pCaKet], 'bao-cao': ['Báo cáo', pBC], 'thuc-don': ['Thực đơn', pTD], 'phong-ban': ['Phòng bàn', pPB], 'cai-dat': ['Cài đặt', pCD]};
+const trang = () => { const k = location.hash.slice(2); return TRANG[k] ? k : 'ban'; };
+function dNav() { $('#nav').innerHTML = `<b>An Coffee</b>${Object.entries(TRANG).map(([k, t]) => `<a href="#/${k}" class="${k === trang() ? 'on' : ''}">${t[0]}</a>`).join('')}<span class="sp"></span><span class="ca">${S.shift ? 'Ca: ' + esc(S.shift.who) : 'Chưa mở ca'}</span>`; }
+async function route() { try { await api('state'); const m = $('#main'); m.className = ''; m.scrollTop = 0; dNav(); await TRANG[trang()][1](m); } catch (e) { console.error(e); } }
+window.onhashchange = route;
+setInterval(() => { if (trang() === 'bep' && !busy && !$('dialog')) api('state').then(() => trang() === 'bep' && pBep($('#main'))).catch(() => {}); }, 5000);
+document.addEventListener('keydown', e => {
+  if (trang() !== 'ban' || !['F1', 'F3', 'F4', 'F9'].includes(e.key) || e.altKey || e.ctrlKey) return;
+  e.preventDefault(); if ($('dialog') || e.repeat) return;
+  if (e.key === 'F1') { $('#q').focus(); $('#q').select(); } else if (e.key === 'F3') tam(); else if (e.key === 'F9') bao(); else tra();
+});
+route();
+</script><script>
+// Trình duyệt quá cũ không đọc được đoạn mã trên, viết kiểu cũ để vẫn hiện được lời nhắc
+if (!window.POS_OK || !window.HTMLDialogElement) document.getElementById('main').innerHTML = '<h2>Trình duyệt này quá cũ</h2><p>Hãy mở bằng Google Chrome: <b>http://localhost:8090</b></p><p>Windows 7 dùng được Chrome bản 109.</p>';
+</script>
+</body></html>

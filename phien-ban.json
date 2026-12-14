@@ -1,0 +1,10 @@
+{
+ "version": "1.1",
+ "note": "Thêm ô Tự mở phần mềm khi bật máy trong Cài đặt.",
+ "files": {
+  "server.py": "1a9f87a739060062d44ee40e9cb4c934858de3df60b03db22dee042be99c0890",
+  "index.html": "5aa07f0916f373322c040338b53fb054ab7022ed44c5aa5dd078ed0701805d04",
+  "HUONG_DAN.md": "1b432e88e60a9431d6fc08994adeb083c17d22e32af4f6df7a89d098553ca4dc",
+  "chung-chi.pem": "09779d43b12d2d09cc5ccb8469580a2408693926d81ddab456bf9b9849930688"
+ }
+}
