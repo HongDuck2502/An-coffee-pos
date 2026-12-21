@@ -1,10 +1,10 @@
 {
- "version": "1.4.1",
- "note": "Bỏ thanh toán bằng thẻ: chỉ còn tiền mặt, chuyển khoản hoặc kết hợp cả hai",
+ "version": "1.4.3",
+ "note": "Tiền ship nằm cuối danh sách món trong popup thanh toán. Chủ quán cập nhật phần mềm từ xa qua điện thoại (Cài đặt → Cập nhật phần mềm). Ghi lại món bị bớt, xóa khi chưa báo chế biến, xem trong Báo cáo.",
  "files": {
-  "server.py": "c0882225673b276aa67bcc22370abb3896a14a5e51deb79fc10c58332fafe4f4",
-  "index.html": "535cf8234ae0dc765da7fbb7e2e679c4a94bf9aa709e51c655a2a530c9883e66",
-  "HUONG_DAN.md": "a4e9e8002c98bf52988eb5eaf90b2630273ce9cef52187026b1cc224c4ecefe5",
+  "server.py": "288f0e68c596d32a99eba859ee9a4d243b6dc2feb8497cd32db5d7093ee6da8f",
+  "index.html": "96510ca587b37761e3dd0de9e477f8f3d2febaaac716c5d32534ecdef939f91d",
+  "HUONG_DAN.md": "9671477a88d4a0e5d999f3c1ca4ebf29b74e5d20d44b81a4003d4a5da7292a36",
   "chung-chi.pem": "09779d43b12d2d09cc5ccb8469580a2408693926d81ddab456bf9b9849930688"
  }
 }

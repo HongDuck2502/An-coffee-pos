@@ -56,6 +56,7 @@ Có sẵn 8 ô mang về, *MV 1* đến *MV 8*. Bấm thẳng vào ô, hoặc b�
 - **Khách gọi thêm topping**: chạm vào món trong đơn. Món nhiều phần thì chọn áp dụng cho mấy phần. Món chưa báo chế biến còn đổi được cỡ, đường, đá, ghi chú. Món đã báo thì thêm được topping và đổi mức đường, đá. Phần mềm in phiếu *THÊM TOPPING* cho nơi làm, đơn mang về có thêm tem *GỌI THÊM* chỉ ghi phần thêm để dán chồng lên tem cũ.
 - Hóa đơn cho khách ghi mỗi topping có tiền thành một dòng riêng. Cấp độ, mức đường, đá và ghi chú chỉ có trên phiếu chế biến và tem.
 - **Chuyển/Gộp**, **Tách đơn**, **Giảm giá** nằm dưới đơn. Khách ngồi bàn đổi ý mang về: *Chuyển/Gộp → Chuyển thành Mang về*.
+- Món chưa báo chế biến thì bớt, xóa thoải mái (khách đổi ý, bấm nhầm), nhưng mỗi lần bớt đều được ghi lại: giờ, bàn, món, số lượng, tiền, người làm. Chủ quán xem ở *Báo cáo*, mục *Món xóa khi chưa báo chế biến*.
 - Hủy món đã báo chế biến phải ghi lý do, phần mềm in phiếu hủy và đưa vào báo cáo. Đã nối app quản lý quán thì nhân viên hủy được ngay, không cần mã PIN chủ quán: món hủy tự gửi về app quản lý, điện thoại chủ quán nhận thông báo, chủ quán xem ở trang *Két tiền* và bấm *Đồng ý* hoặc *Không đồng ý*. Laptop đang tắt thì gửi sau khi bật lại (trong 7 ngày). Chủ quán có mặt thì nhập mã PIN để hủy, khi đó không gửi duyệt.
 - Thanh toán bằng tiền mặt, chuyển khoản, hoặc kết hợp cả hai.
 
@@ -152,5 +153,7 @@ Gói cài chỉ có sẵn thực đơn và bàn. Muốn mang cả hóa đơn cũ
 ## Cập nhật phần mềm
 
 **Cài đặt → Cập nhật phần mềm** (nút chỉ hiện khi đã có nơi lấy bản mới). Phần mềm tự sao lưu, chạy thử bản mới trên bản sao dữ liệu, đạt mới cài rồi mở lại. Bản trước được giữ trong `du-lieu/ban-cu/`: muốn quay lại thì tắt phần mềm, chép các tệp trong đó đè ra cạnh `Chay.bat`.
+
+**Cập nhật khi ở nhà:** đăng nhập POS trên điện thoại hoặc máy tính bằng mã PIN chủ quán (xem phần *Dùng POS trên điện thoại*), vào **Cài đặt → Cập nhật phần mềm**. Máy quầy tự tải, chạy thử, cài rồi mở lại; màn hình ở quầy tự tải lại trang, điện thoại phải đăng nhập lại. Máy quầy phải đang mở POS bằng `Chay.bat` (để tự mở lại được). Nhân viên không cập nhật được. Nên bấm lúc quán vắng: trong khoảng 1 phút máy quầy không bán được.
 
 Cập nhật bằng tay: tắt phần mềm, giải nén đè lên thư mục cũ. Thư mục `du-lieu` vẫn giữ nguyên.

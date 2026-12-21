@@ -34,13 +34,14 @@ HOST = '127.0.0.1'  # chỉ chính máy này mở được
 XA_PORT = int(os.environ.get('POS_XA_PORT') or 8099)  # cổng cho điện thoại, máy khác trong mạng quán (bật trong Cài đặt, phải đăng nhập)
 PORT = int(os.environ.get('POS_PORT') or 8090)
 LOCK = threading.Lock()
-VERSION = '1.4.1'
+VERSION = '1.4.3'
 KHO = 'HongDuck2502/An-coffee-pos'  # kho GitHub chứa bản cập nhật, dạng 'tài-khoản/tên-kho'. Trống thì ẩn phần cập nhật
 NGUON = os.environ.get('POS_NGUON') or (KHO and 'https://raw.githubusercontent.com/%s/main/' % KHO)
 TEP = ('server.py', 'index.html', 'HUONG_DAN.md', 'chung-chi.pem')  # chỉ những tệp này được thay khi cập nhật
 NTFY = os.environ.get('POS_NTFY') or 'https://ntfy.sh'  # báo hủy món về điện thoại chủ quán, cùng app với phần mềm quản lý quán
 MAY_TEM = 'MAYTEM'  # chưa chọn máy in tem thì tự dùng máy có tên này
 MO_LAI = threading.Event()
+MAY_CHINH = [None]  # máy chủ chính; cập nhật bấm từ điện thoại cũng phải dừng máy này để mở lại
 CO_BAO = threading.Event()  # có món hủy cần báo
 CAP_NHAT = threading.Lock()
 
@@ -71,6 +72,9 @@ create index if not exists ix_lines on lines(order_id);
 create table if not exists cancels(
   id integer primary key autoincrement, order_id integer, label text, name text, qty integer, amount integer,
   reason text, ts text, day text);
+create table if not exists xoa(
+  id integer primary key autoincrement, order_id integer, label text, name text, qty integer, amount integer,
+  ts text, day text, nguoi text default '');
 create table if not exists tb(
   id integer primary key autoincrement, ts text, tieu_de text, noi_dung text, muc integer default 3, gui text default '');
 create table if not exists in_cho(
@@ -507,6 +511,12 @@ def a_line_set(c, d):
     qty, ticket = money(d.get('qty'), 'Số lượng'), None
     if qty > 999:
         raise E('Số lượng tối đa 999')
+    s = open_shift(c)
+    ng = d.get('_nguoi') or ((s['dang'] or s['who']) if s else '')
+    bo = x['qty'] - max(qty, x['sent'])  # phần chưa báo chế biến bị bớt: không cần lý do nhưng ghi lại cho chủ quán xem
+    if bo > 0:
+        c.execute('insert into xoa(order_id,label,name,qty,amount,ts,day,nguoi) values(?,?,?,?,?,?,?,?)',
+                  (o['id'], o['label'], (x['name'] + ' ' + x['size']).strip(), bo, bo * x['price'], now(), today(), ng))
     if qty < x['sent']:
         reason = text(d, 'reason')
         if not reason:
@@ -514,8 +524,6 @@ def a_line_set(c, d):
         n = x['sent'] - qty
         # Nhân viên hủy (không nhập mã PIN chủ quán) thì gửi sang app quản lý quán cho chủ quán duyệt
         bao = bool(setting(c, 'ql_url')) and (bool(d.get('_khoa')) or not co_pin(c))
-        s = open_shift(c)
-        ng = d.get('_nguoi') or ((s['dang'] or s['who']) if s else '')
         c.execute('insert into cancels(order_id,label,name,qty,amount,reason,ts,day,bao,nguoi) values(?,?,?,?,?,?,?,?,?,?)',
                   (o['id'], o['label'], (x['name'] + ' ' + x['size']).strip(), n, n * x['price'], reason, now(), today(), '' if bao else '-', ng))
         if bao:
@@ -813,6 +821,7 @@ def a_report(c, d):
                       ' group by 1 order by v desc', p)
     r['grps'] = rows(c, 'select l.grp k, sum(l.qty) n, sum(l.qty*l.price) v ' + w + ' group by 1 order by v desc', p)
     r['cancels'] = rows(c, 'select * from cancels where day between ? and ? order by id desc', p)
+    r['xoa'] = rows(c, 'select * from xoa where day between ? and ? order by id desc', p)
     r['voids'] = rows(c, "select * from orders where status='void' and day between ? and ? order by id desc", p)
     return r
 
@@ -1790,7 +1799,7 @@ XA, XA_SRV, XA_LOI, DOI = {}, [None], [''], [0]  # phiên điện thoại {mã: 
 BOOT = secrets.token_hex(4)  # mỗi lần mở phần mềm một mã, để trang biết số DOI đếm lại từ đầu
 XA_HAN = 12 * 3600  # 12 giờ không dùng thì phải đăng nhập lại
 NV_DUOC = {'state', 'line_add', 'line_edit', 'line_set', 'line_note', 'send', 'move', 'split', 'ship', 'in_gui', 'xa_ra', 'nv_ds', 'doi'}  # nhân viên: chỉ order
-XA_CAM = {'update', 'update_check', 'autostart', 'print', 'tem', 'in_lay', 'unlock', 'lock'}  # máy quầy mới làm được
+XA_CAM = {'autostart', 'print', 'tem', 'in_lay', 'unlock', 'lock'}  # máy quầy mới làm được
 CHI_DOC = {'state', 'bills', 'bill', 'report', 'shifts', 'shift_last', 'printers', 'menu_export', 'items_removed', 'doi'}
 
 
@@ -1894,7 +1903,7 @@ def in_lay():
             L = rows(c, "select * from in_cho where xong='' order by id")
             c.executemany('update in_cho set xong=? where id=?', [(now(), x['id']) for x in L])
         c.close()
-    return {'viec': [json.loads(x['viec']) for x in L], 'doi': DOI[0]}
+    return {'viec': [json.loads(x['viec']) for x in L], 'doi': DOI[0], 'ban': VERSION}
 
 
 ACTIONS = {k[2:]: v for k, v in list(globals().items()) if k.startswith('a_')}
@@ -1942,7 +1951,7 @@ class Handler(BaseHTTPRequestHandler):
                     return self.reply(200, json.dumps({'ok': True, 'res': (xa_vao if act == 'xa_vao' else nv_ds)(req.get('data') or {})}, ensure_ascii=False), 'application/json; charset=utf-8')
                 p = xa_kiem(req.get('xa'))
                 if not p:
-                    return self.reply(200, json.dumps({'ok': False, 'error': 'Hãy đăng nhập lại', 'xa_ra': True}, ensure_ascii=False), 'application/json; charset=utf-8')
+                    return self.reply(200, json.dumps({'ok': False, 'error': 'Hãy đăng nhập lại', 'xa_ra': True, 'ban': VERSION}, ensure_ascii=False), 'application/json; charset=utf-8')
                 if act in XA_CAM or (p['vai'] == 'nv' and act not in NV_DUOC):
                     raise E('Việc này làm ở máy quầy' if act in XA_CAM else 'Việc này cần chủ quán')
                 if act == 'doi':  # điện thoại hỏi mỗi vài giây xem có gì mới, không cần gửi cả dữ liệu
@@ -1962,7 +1971,7 @@ class Handler(BaseHTTPRequestHandler):
                     c = connect()
                     mo = da_mo(c, req.get('tok'))
                     c.close()
-                if not mo:
+                if not mo and not (p and p['vai'] == 'chu'):  # chủ quán ở nhà cập nhật qua điện thoại được
                     raise Khoa('Cần mã PIN chủ quán')
                 if not CAP_NHAT.acquire(blocking=False):
                     raise E('Đang cập nhật, hãy chờ một chút')
@@ -1972,7 +1981,7 @@ class Handler(BaseHTTPRequestHandler):
                     CAP_NHAT.release()
                 self.reply(200, json.dumps({'ok': True, 'res': r}), 'application/json; charset=utf-8')
                 MO_LAI.set()
-                return threading.Thread(target=self.server.shutdown).start()
+                return threading.Thread(target=(MAY_CHINH[0] or self.server).shutdown).start()
             fn = ACTIONS.get(req.get('action'))
             if not fn:
                 raise E('Thao tác không hợp lệ')
@@ -2043,7 +2052,7 @@ def main():
         return print('Đã xóa mã PIN chủ quán.')
     url, show = 'http://localhost:%d' % PORT, '--no-browser' not in sys.argv
     try:
-        srv = Server((HOST, PORT), Handler)
+        srv = MAY_CHINH[0] = Server((HOST, PORT), Handler)
     except OSError:
         print('Phần mềm đang chạy sẵn:', url)
         if show:
