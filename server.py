@@ -34,7 +34,7 @@ HOST = '127.0.0.1'  # chỉ chính máy này mở được
 XA_PORT = int(os.environ.get('POS_XA_PORT') or 8099)  # cổng cho điện thoại, máy khác trong mạng quán (bật trong Cài đặt, phải đăng nhập)
 PORT = int(os.environ.get('POS_PORT') or 8090)
 LOCK = threading.Lock()
-VERSION = '1.4.4'
+VERSION = '1.4.5'
 KHO = 'HongDuck2502/An-coffee-pos'  # kho GitHub chứa bản cập nhật, dạng 'tài-khoản/tên-kho'. Trống thì ẩn phần cập nhật
 NGUON = os.environ.get('POS_NGUON') or (KHO and 'https://raw.githubusercontent.com/%s/main/' % KHO)
 TEP = ('server.py', 'index.html', 'HUONG_DAN.md', 'chung-chi.pem')  # chỉ những tệp này được thay khi cập nhật
@@ -182,6 +182,14 @@ def init_db():
                 o = next((o for o in rows(c, 'select id, name from opts') if o['name'].strip().casefold() == t.casefold()), None)
                 if o:
                     c.execute('update opts set loai=? where id=?', (k, o['id']))
+        # Khách hàng ghi nợ: hóa đơn ghi nợ (orders.ghi_no) cộng vào nợ, mỗi lần khách trả (kh_tra) trừ đi
+        c.execute("create table if not exists khach(id integer primary key autoincrement, name text not null, phone text default '', "
+                  "note text default '', active integer default 1, created text)")
+        c.execute("create table if not exists kh_tra(id integer primary key autoincrement, kh_id integer, amount integer, cash integer default 0, "
+                  "bank integer default 0, note text default '', ts text, day text, shift_id integer, nguoi text default '', huy text default '')")
+        if 'ghi_no' not in cot('orders'):
+            c.execute('alter table orders add column kh_id integer default 0')
+            c.execute('alter table orders add column ghi_no integer default 0')
         for k, v in DEFAULTS.items():
             c.execute('insert or ignore into settings values(?,?)', (k, v))
         if not one(c, "select 1 x from settings where key='le_bep_14'"):  # đổi một lần: lề đầu phiếu 20 mm -> 14 mm, ai tự chỉnh số khác thì giữ
@@ -241,6 +249,9 @@ def load_lines(c, oid):
 
 def full(c, o):
     o['lines'] = load_lines(c, o['id'])
+    if o.get('kh_id'):
+        k = one(c, 'select name from khach where id=?', (o['kh_id'],))
+        o['kh_ten'] = k['name'] if k else ''
     if o['status'] == 'open':
         o['gross'] = sum(x['price'] * x['qty'] for x in o['lines'])
         v = o['gross'] * o['disc_value'] // 100 if o['disc_type'] == '%' else o['disc_value']
@@ -255,13 +266,14 @@ def open_shift(c):
 
 def shift_sum(c, s):
     r = one(c, "select count(*) n, coalesce(sum(total),0) total, coalesce(sum(discount),0) discount, "
-               "coalesce(sum(cash),0) cash, coalesce(sum(bank),0) bank, coalesce(sum(card),0) card, coalesce(sum(ship),0) ship "
-               "from orders where shift_id=? and status='paid'", (s['id'],))
+               "coalesce(sum(cash),0) cash, coalesce(sum(bank),0) bank, coalesce(sum(card),0) card, coalesce(sum(ship),0) ship, "
+               "coalesce(sum(ghi_no),0) no from orders where shift_id=? and status='paid'", (s['id'],))
+    r.update(one(c, "select coalesce(sum(cash),0) tra_cash, coalesce(sum(bank),0) tra_bank from kh_tra where shift_id=? and huy=''", (s['id'],)))
     r['moves'] = rows(c, 'select * from cash_moves where shift_id=? order by id', (s['id'],))
     for k in ('thu', 'chi'):
         r[k] = sum(m['amount'] for m in r['moves'] if m['kind'] == k)
     r['start'] = s['start']
-    r['expected'] = s['start'] + r['cash'] + r['thu'] - r['chi']
+    r['expected'] = s['start'] + r['cash'] + r['tra_cash'] + r['thu'] - r['chi']  # khách trả nợ bằng tiền mặt cũng vào két
     return r
 
 
@@ -281,7 +293,7 @@ def state(c):
               ((datetime.datetime.now() - datetime.timedelta(days=2)).strftime('%Y-%m-%d %H:%M:%S'),)) if setting(c, 'ql_url') else None
     return {'settings': {r['key']: r['value'] for r in rows(c, 'select * from settings') if r['key'] in DEFAULTS},
             'opts': cac_opt(c), 'nhom': nhom(c), 'cho_gui': cho, 'may_tem': may_tem(c),
-            'tables': rows(c, 'select * from tables where active=1 order by id'),
+            'tables': rows(c, 'select * from tables where active=1 order by id'), 'khach': ds_khach(c),
             'items': items, 'shift': s, 'kitchen': kitchen, 'now': now(),
             'version': VERSION, 'update': bool(NGUON), 'autostart': tu_mo(),
             'orders': [full(c, o) for o in rows(c, "select * from orders where status='open' order by id")]}
@@ -706,22 +718,26 @@ def a_pay(c, d):
         o, con = tach_tra(c, o, d['qty'])
     if money(d.get('total')) != o['total']:
         raise E('Đơn vừa thay đổi, hãy kiểm tra lại số tiền')
-    bank, card = money(d.get('bank')), money(d.get('card'))
-    cash = o['total'] - bank - card
+    bank, card, no = money(d.get('bank')), money(d.get('card')), money(d.get('ghi_no'), 'Tiền ghi nợ')
+    kh = one(c, 'select * from khach where id=? and active=1', (d.get('kh_id'),)) if no else None
+    if no and not kh:
+        raise E('Hãy chọn khách ghi nợ')
+    cash = o['total'] - bank - card - no
     if cash < 0:
-        raise E('Tiền chuyển khoản lớn hơn số phải thu')
+        raise E('Tiền chuyển khoản và ghi nợ lớn hơn số phải thu')
     given = money(d.get('given')) or cash
     if given < cash:
         raise E('Tiền khách đưa chưa đủ')
     ticket = send(c, o) if setting(c, 'send_on_pay') == '1' else None
     seq = one(c, 'select coalesce(max(seq),0)+1 n from orders')['n']
     c.execute("update orders set seq=?, code=?, status='paid', closed=?, day=?, shift_id=?, gross=?, discount=?, total=?, "
-              'cash=?, bank=?, card=?, given=?, thu_ngan=? where id=?',
+              'cash=?, bank=?, card=?, given=?, thu_ngan=?, kh_id=?, ghi_no=? where id=?',
               (seq, 'HD%06d' % seq, now(), s['day'], s['id'], o['gross'], o['discount'], o['total'],
-               cash, bank, card, given, s['dang'] or s['who'], o['id']))
+               cash, bank, card, given, s['dang'] or s['who'], kh['id'] if kh else 0, no, o['id']))
     if setting(c, 'ql_url'):
         CO_BAO.set()
-    cach = ', '.join('%s %s' % (t, '{:,}'.format(v)) for t, v in (('Tiền mặt', cash), ('Chuyển khoản', bank), ('Thẻ', card)) if v)
+    cach = ', '.join('%s %s' % (t, '{:,}'.format(v)) for t, v in (('Tiền mặt', cash), ('Chuyển khoản', bank), ('Thẻ', card),
+                                                                  ('Ghi nợ %s' % (kh['name'] if kh else ''), no)) if v)
     them_bao(c, 'tt', 'Thanh toán · %s · %s đ' % (o['label'], '{:,}'.format(o['total'])),
              '%s lúc %s\n%s%s\nThu ngân: %s' % ('HD%06d' % seq, now()[11:16], cach or '0 đ',
                                                   '\nGồm ship %s đ%s' % ('{:,}'.format(o['ship']), ' (%s)' % o['ship_nv'] if o['ship_nv'] else '') if o['ship'] else '',
@@ -813,6 +829,8 @@ def a_report(c, d):
     r = one(c, 'select count(*) n, coalesce(sum(gross),0) gross, coalesce(sum(discount),0) discount, coalesce(sum(total),0) '
                'total, coalesce(sum(cash),0) cash, coalesce(sum(bank),0) bank, coalesce(sum(card),0) card, coalesce(sum(ship),0) ship ' + w, p)
     r['shipper'] = rows(c, "select ship_nv k, count(*) n, sum(ship) v " + w + " and ship>0 group by 1 order by v desc", p)
+    r['no'] = one(c, 'select coalesce(sum(ghi_no),0) v ' + w, p)['v']
+    r['tra'] = one(c, "select coalesce(sum(amount),0) v from kh_tra where huy='' and day between ? and ?", p)['v']
     for key, col in (('days', 'day'), ('hours', 'substr(closed,12,2)'), ('tables', 'label')):
         r[key] = rows(c, 'select %s k, count(*) n, sum(total) v %s group by 1 order by %s' %
                       (col, w, 'v desc' if key == 'tables' else 'k'), p)
@@ -824,6 +842,85 @@ def a_report(c, d):
     r['xoa'] = rows(c, 'select * from xoa where day between ? and ? order by id desc', p)
     r['voids'] = rows(c, "select * from orders where status='void' and day between ? and ? order by id desc", p)
     return r
+
+
+# ------------------------------------------------------------ khách hàng ghi nợ
+NO_KH = ("coalesce((select sum(ghi_no) from orders where kh_id=k.id and status='paid'),0) - "
+         "coalesce((select sum(amount) from kh_tra where kh_id=k.id and huy=''),0)")
+
+
+def ds_khach(c):
+    """Khách đang theo dõi kèm số đang nợ và lần cuối có ghi nợ hoặc trả nợ."""
+    return rows(c, 'select k.id, k.name, k.phone, k.note, %s no, max(coalesce((select max(closed) from orders where kh_id=k.id and ghi_no>0 '
+                   "and status='paid'),''), coalesce((select max(ts) from kh_tra where kh_id=k.id and huy=''),'')) cuoi "
+                   'from khach k where k.active=1 order by k.name' % NO_KH)
+
+
+def lay_khach(c, kid):
+    k = one(c, 'select k.*, %s no from khach k where k.id=? and k.active=1' % NO_KH, (kid,))
+    if not k:
+        raise E('Không tìm thấy khách. Hãy tải lại trang.')
+    return k
+
+
+def a_kh_save(c, d):
+    name, phone = text(d, 'name')[:60], text(d, 'phone')[:20]
+    if not name:
+        raise E('Hãy nhập tên khách')
+    if any(k['name'].casefold() == name.casefold() and k['id'] != d.get('id') for k in rows(c, 'select id, name from khach where active=1')):
+        raise E('Đã có khách tên này')
+    if d.get('id'):
+        lay_khach(c, d['id'])
+        c.execute('update khach set name=?, phone=?, note=? where id=?', (name, phone, text(d, 'note')[:200], d['id']))
+        return d['id']
+    return c.execute('insert into khach(name,phone,note,created) values(?,?,?,?)', (name, phone, text(d, 'note')[:200], now())).lastrowid
+
+
+def a_kh_xem(c, d):
+    k = lay_khach(c, d.get('id'))
+    k['ls'] = sorted(
+        [dict(x, loai='no') for x in rows(c, "select id, code, label, closed ts, total, ghi_no amount from orders "
+                                             "where kh_id=? and ghi_no>0 and status='paid'", (k['id'],))] +
+        [dict(x, loai='tra') for x in rows(c, "select * from kh_tra where kh_id=? and huy=''", (k['id'],))],
+        key=lambda x: (x['ts'], x['loai'] == 'tra', x['id']))
+    s = open_shift(c)
+    k['ca'] = s['id'] if s else 0
+    return k
+
+
+def a_kh_tra(c, d):
+    """Khách trả nợ: tiền mặt vào két của ca đang mở, chuyển khoản thì ghi riêng."""
+    k, s = lay_khach(c, d.get('kh_id')), open_shift(c)
+    if not s:
+        raise E('Chưa mở ca. Vào mục Ca & két để mở ca trước khi thu tiền.')
+    cash, bank = money(d.get('cash'), 'Tiền mặt'), money(d.get('bank'), 'Chuyển khoản')
+    if not cash + bank:
+        raise E('Hãy nhập số tiền khách trả')
+    if cash + bank > k['no']:
+        raise E('Khách chỉ đang nợ %s' % '{:,}'.format(k['no']))
+    nguoi = d.get('_nguoi') or s['dang'] or s['who']
+    c.execute('insert into kh_tra(kh_id,amount,cash,bank,note,ts,day,shift_id,nguoi) values(?,?,?,?,?,?,?,?,?)',
+              (k['id'], cash + bank, cash, bank, text(d, 'note')[:120], now(), s['day'], s['id'], nguoi))
+    them_bao(c, 'tt', 'Trả nợ · %s · %s đ' % (k['name'], '{:,}'.format(cash + bank)),
+             '%s lúc %s\nCòn nợ %s đ\nThu ngân: %s' % (', '.join('%s %s' % (t, '{:,}'.format(v)) for t, v in (('Tiền mặt', cash), ('Chuyển khoản', bank)) if v),
+                                                   now()[11:16], '{:,}'.format(k['no'] - cash - bank), nguoi))
+    return k['no'] - cash - bank
+
+
+def a_kh_tra_huy(c, d):
+    x, s = one(c, "select * from kh_tra where id=? and huy=''", (d.get('id'),)), open_shift(c)
+    if not x:
+        raise E('Không tìm thấy lần trả nợ này')
+    if not s or s['id'] != x['shift_id']:
+        raise E('Ca của lần trả nợ này đã chốt nên không hủy được')
+    c.execute('update kh_tra set huy=? where id=?', (now(), x['id']))
+
+
+def a_kh_xoa(c, d):
+    k = lay_khach(c, d.get('id'))
+    if k['no']:
+        raise E('Khách còn nợ %s, chưa xóa được' % '{:,}'.format(k['no']))
+    c.execute('update khach set active=0 where id=?', (k['id'],))
 
 
 # ------------------------------------------------------------ thực đơn, bàn, cài đặt
@@ -1203,7 +1300,7 @@ def a_printers(c, d):
 PHIEN, SAI = {}, [0, 0]  # phiên đã mở khóa {mã: hết hạn}; [số lần sai, khóa tới lúc]
 KHOA = {'void', 'report', 'shifts', 'item_save', 'item_photo', 'items_set', 'item_delete', 'items_delete', 'item_restore',
         'items_import', 'menu_import', 'opt_save', 'opt_delete', 'muc_save', 'nhom_save', 'nhom_doi', 'table_save', 'tables_add',
-        'table_delete', 'settings', 'backup', 'autostart', 'pin_set', 'update'}
+        'table_delete', 'settings', 'backup', 'autostart', 'pin_set', 'update', 'kh_tra_huy', 'kh_xoa'}
 
 
 class Khoa(E):
@@ -1444,8 +1541,41 @@ def bao_huy():
         c.close()
 
 
+def bao_menu():
+    """Gửi thực đơn sang app quản lý quán (để soạn công thức trừ kho), nhận lại món mới chủ quán tạo ở đó và thêm vào thực đơn.
+    Món trùng tên với món đang bán thì bỏ qua. Ảnh món thêm ở máy bán hàng."""
+    for _ in range(2):  # vừa thêm món mới thì gửi lại ngay để app quản lý thôi chờ
+        with LOCK:
+            c = connect()
+            L = [{'name': i['name'], 'grp': i['grp'], 'khu': i['khu'], 'topping': i['topping'], 'sizes': json.loads(i['sizes'])}
+                 for i in rows(c, 'select * from items where active=1 order by id')] if setting(c, 'ql_url') else None
+            c.close()
+        if L is None:
+            return
+        moi = ql_goi('/api/pos/menu', {'items': L}, cho=5).get('moi') or []
+        them = []
+        with LOCK:
+            c = connect()
+            with c:
+                have = {i['name'].casefold() for i in rows(c, 'select name from items where active=1')}
+                for m in moi:
+                    try:
+                        v = clean_item({'name': m.get('name'), 'grp': m.get('grp'), 'khu': 'bep' if m.get('khu') == 'bep' else 'pc',
+                                        'sizes': m.get('sizes'), 'topping': m.get('topping')})
+                    except (E, AttributeError, TypeError):
+                        continue
+                    if v[0].casefold() not in have:
+                        c.execute('insert into items(name,grp,khu,sizes,topping) values(?,?,?,?,?)', v)
+                        have.add(v[0].casefold())
+                        them.append(v[0])
+            c.close()
+        if not them:
+            return
+        print('Thêm món mới từ app quản lý quán:', ', '.join(them), flush=True)
+
+
 def bao_nen():
-    ngay = today()
+    ngay, lan_menu = today(), [0]
     while True:
         CO_BAO.wait(60)
         CO_BAO.clear()
@@ -1473,6 +1603,14 @@ def bao_nen():
             pass
         except Exception as e:  # noqa
             print('Chưa gửi được món hủy sang app quản lý, sẽ gửi lại:', e, flush=True)
+        if time.time() - lan_menu[0] >= 180:  # thực đơn ít đổi: 3 phút gửi một lần
+            lan_menu[0] = time.time()
+            try:
+                bao_menu()
+            except MatNoi:
+                pass
+            except Exception as e:  # noqa
+                print('Chưa đồng bộ được thực đơn với app quản lý, sẽ thử lại:', e, flush=True)
 
 
 # ------------------------------------------------------------ gửi két sang app quản lý quán
@@ -1632,8 +1770,11 @@ def ql_gui(d):
         ghi = [s['note'], 'Từ máy bán hàng, ca %s %s' % (s['who'], s['opened'][8:10] + '/' + s['opened'][5:7] + ' ' + s['opened'][11:16])]
         if u['thu']:
             ghi.insert(0, 'Tiền đầu ca gồm %s thu thêm: %s' % ('{:,}'.format(u['thu']), '; '.join(m['note'] for m in u['moves'] if m['kind'] == 'thu')))
+        no, tra_c, tra_b = u.get('no', 0), u.get('tra_cash', 0), u.get('tra_bank', 0)  # ca chốt trước khi có phần ghi nợ thì không có các số này
+        if no or tra_c or tra_b:
+            ghi.insert(0, 'Doanh thu đã trừ ghi nợ %s, cộng thu nợ %s' % ('{:,}'.format(no), '{:,}'.format(tra_c + tra_b)))
         ql_goi('/api/staff/ket/submit', {
-            'tok': tok, 'dau': u['start'] + u['thu'], 'doanh_thu': u['total'], 'ck': u['bank'] + u['card'], 'chi': u['chi'],
+            'tok': tok, 'dau': u['start'] + u['thu'], 'doanh_thu': u['total'] - no + tra_c + tra_b, 'ck': u['bank'] + u['card'] + tra_b, 'chi': u['chi'],
             'chi_note': chi[:120], 'dem': s['counted'], 'de_lai': money(d.get('de_lai'), 'Tiền để lại két'), 'giao': text(d, 'giao')[:40],
             'note': '. '.join(x for x in ghi if x)[:300], 'photos': [d.get('anh')]})
     with LOCK:
@@ -1800,7 +1941,7 @@ BOOT = secrets.token_hex(4)  # mỗi lần mở phần mềm một mã, để tr
 XA_HAN = 12 * 3600  # 12 giờ không dùng thì phải đăng nhập lại
 NV_DUOC = {'state', 'line_add', 'line_edit', 'line_set', 'line_note', 'send', 'move', 'split', 'ship', 'in_gui', 'xa_ra', 'nv_ds', 'doi'}  # nhân viên: chỉ order
 XA_CAM = {'autostart', 'print', 'tem', 'in_lay', 'unlock', 'lock'}  # máy quầy mới làm được
-CHI_DOC = {'state', 'bills', 'bill', 'report', 'shifts', 'shift_last', 'printers', 'menu_export', 'items_removed', 'doi'}
+CHI_DOC = {'state', 'kh_xem', 'bills', 'bill', 'report', 'shifts', 'shift_last', 'printers', 'menu_export', 'items_removed', 'doi'}
 
 
 IP_NHO = [0, []]

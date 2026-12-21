@@ -1,10 +1,10 @@
 {
- "version": "1.4.4",
- "note": "Tổng tiền hàng trong popup thanh toán cộng cả tiền ship.",
+ "version": "1.4.5",
+ "note": "Thêm mục Khách hàng: thanh toán ghi nợ, theo dõi số nợ từng khách, ghi lại lần khách trả nợ (tiền mặt vào két), in bảng kê nợ. Đồng bộ thực đơn với app quản lý quán.",
  "files": {
-  "server.py": "da79b8bd53ad7d92f50003c910f09eac9a77008e773f92fc634722378d6143c3",
-  "index.html": "7d322e1079a14b710eb4c9061762a768baee723df6e725c8f28484e165da1b69",
-  "HUONG_DAN.md": "9671477a88d4a0e5d999f3c1ca4ebf29b74e5d20d44b81a4003d4a5da7292a36",
+  "server.py": "97bd3eff33321e82becfa01c69c0c1e550e8a240692dadc3f55854b86bc62974",
+  "index.html": "19b82251e5a26333fc5ddceb5d35fb51ec09fdac3ecb5a1fc1eaadbc3c7e21c9",
+  "HUONG_DAN.md": "99d8dc26173e942e28bf27bb48d8cfe045d719efe7bf186e92f0c459fcc9058e",
   "chung-chi.pem": "09779d43b12d2d09cc5ccb8469580a2408693926d81ddab456bf9b9849930688"
  }
 }

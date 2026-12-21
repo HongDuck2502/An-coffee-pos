@@ -66,6 +66,14 @@ Có sẵn 8 ô mang về, *MV 1* đến *MV 8*. Bấm thẳng vào ô, hoặc b�
 
 Danh sách người đi giao lấy từ app quản lý quán. Đã nối app quản lý thì mỗi hóa đơn được gửi sang đó (món đã bán để trừ kho theo công thức, tiền ship để cộng vào lương người đi giao); laptop tắt thì gửi bù khi bật lại (trong 7 ngày), hủy hóa đơn thì gửi lại để hoàn. Báo cáo và phiếu chốt ca có dòng *Tiền ship* (đã nằm trong doanh thu); file Excel báo cáo có tiền ship theo từng người.
 
+## Khách ghi nợ
+
+Khách quen uống trước trả sau: khi thanh toán chọn **Ghi nợ**, chạm tên khách (gõ vài chữ để tìm, hoặc *+ Khách mới*), rồi *Hoàn tất*. Hóa đơn vẫn in như thường, có thêm dòng *Ghi nợ (tên khách)*.
+
+Mục **Khách hàng** hiện mỗi khách đang nợ bao nhiêu và tổng tiền khách đang nợ. Chạm vào một khách để xem từng lần ghi nợ, từng lần trả và số còn nợ sau mỗi lần. Khi khách trả: bấm **Khách trả nợ**, chọn *Tiền mặt* hoặc *Chuyển khoản*, số tiền điền sẵn là trả hết (trả bớt thì sửa lại số). **In bảng kê** in các hóa đơn chưa trả để đưa khách xem, kèm mã QR nếu đã bật.
+
+Hóa đơn ghi nợ tính vào doanh thu ngày bán nhưng không vào két. Tiền khách trả nợ bằng tiền mặt cộng vào *Tiền mặt phải có* của ca đang thu. Phiếu chốt ca và Báo cáo có dòng *Ghi nợ* và *Khách trả nợ*. Báo cáo két gửi sang app quản lý quán tính theo tiền thật đã thu: trừ phần ghi nợ, cộng phần thu nợ. Hủy hóa đơn ghi nợ thì nợ của khách tự giảm. Hủy một lần trả nợ (trong ca đang mở) và xóa khách cần mã PIN chủ quán; khách còn nợ thì không xóa được.
+
 ## Mức đường, mức đá
 
 Khi gọi món, đường và đá nằm chung khối *Topping*, bấm mốc 0, 30, 50 hoặc 70%. Không bấm nghĩa là bình thường. Mốc đã chọn in đậm trên tem và có trên phiếu pha chế. Muốn 2 cốc cùng món khác mức: chạm vào món trong đơn rồi bấm *Mỗi phần một khác*.
@@ -119,6 +127,8 @@ Chưa nối app quản lý thì mở ca như trước, gõ tên người thu ng�
 Đã nối app quản lý quán thì sau khi chốt ca sẽ hiện bảng *Gửi báo cáo két*: chọn tên, nhập mã PIN chấm công, tiền để lại két rồi bấm *Gửi*. Laptop đang tắt thì gửi sau ở trang **Ca & két**, trong vòng 2 ngày.
 
 **Cách nối:** *Cài đặt → Nối app quản lý quán*, nhập địa chỉ hiện ở cửa sổ app quản lý trên laptop, ví dụ `192.168.1.20:8080`, bấm *Kiểm tra* rồi *Lưu cài đặt*. Nên đặt IP cố định cho laptop.
+
+**Thực đơn sang app quản lý:** đã nối thì cứ 3 phút máy bán hàng gửi thực đơn sang để chủ quán soạn công thức trừ kho (menu *Công thức* bên app quản lý). Món mới chủ quán tạo ở app quản lý (bấm *+ Thêm món mới*) tự vào thực đơn máy bán hàng trong vài phút, với đúng nhóm, size, giá; ảnh món thì thêm ở trang **Thực đơn** như thường. Món trùng tên với món đang bán thì không thêm. Muốn đổi tên hay giá món thì sửa ở máy bán hàng.
 
 ## Mã PIN chủ quán
 
