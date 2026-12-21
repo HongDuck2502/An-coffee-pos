@@ -33,7 +33,7 @@ ANH = os.path.join(DATA, 'anh')  # ảnh món, tên tệp lưu ở items.photo
 HOST = '127.0.0.1'  # chỉ chính máy này mở được
 PORT = int(os.environ.get('POS_PORT') or 8090)
 LOCK = threading.Lock()
-VERSION = '1.3.2'
+VERSION = '1.3.3'
 KHO = 'HongDuck2502/An-coffee-pos'  # kho GitHub chứa bản cập nhật, dạng 'tài-khoản/tên-kho'. Trống thì ẩn phần cập nhật
 NGUON = os.environ.get('POS_NGUON') or (KHO and 'https://raw.githubusercontent.com/%s/main/' % KHO)
 TEP = ('server.py', 'index.html', 'HUONG_DAN.md', 'chung-chi.pem')  # chỉ những tệp này được thay khi cập nhật
@@ -82,7 +82,7 @@ create table if not exists opts(
 
 DEFAULTS = {'shop': 'An Coffee & Food', 'address': '', 'phone': '', 'footer': 'An xin cảm ơn quý khách!',
             'paper': '80', 'bank_info': '', 'kitchen_print': '1',
-            'paper_bep': '80', 'le_bep': '20', 'allow_tam': '1',  # le_bep: mm để trống đầu phiếu chế biến cho thanh giữ bill kẹp
+            'paper_bep': '80', 'le_bep': '14', 'allow_tam': '1',  # le_bep: mm để trống đầu phiếu chế biến cho thanh giữ bill kẹp
             'send_on_pay': '1', 'anh_ban': '1',
             'ten_pc': 'Pha chế', 'ten_bep': 'Bếp', 'ten_k3': '', 'ten_k4': '',
             # Máy in: tên máy in Windows hoặc IP máy in LAN, trống là hiện hộp thoại in
@@ -169,6 +169,9 @@ def init_db():
                     c.execute('update opts set loai=? where id=?', (k, o['id']))
         for k, v in DEFAULTS.items():
             c.execute('insert or ignore into settings values(?,?)', (k, v))
+        if not one(c, "select 1 x from settings where key='le_bep_14'"):  # đổi một lần: lề đầu phiếu 20 mm -> 14 mm, ai tự chỉnh số khác thì giữ
+            c.execute("update settings set value='14' where key='le_bep' and value='20'")
+            c.execute("insert into settings values('le_bep_14','1')")
         # Máy mới: nạp sẵn thực đơn và bàn đi kèm gói cài
         f = os.path.join(BASE, 'thuc-don-san.json')
         if os.path.exists(f) and not one(c, 'select 1 x from items') and not one(c, 'select 1 x from tables'):

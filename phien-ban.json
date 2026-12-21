@@ -1,10 +1,10 @@
 {
- "version": "1.3.2",
- "note": "Đếm tiền két theo số tờ; hủy món gửi chủ quán duyệt trên app quản lý; phiếu chế biến chừa lề trên cho thanh giữ bill, số bàn to; hiện tổng số món đã chọn",
+ "version": "1.3.3",
+ "note": "Giảm khoảng trống đầu phiếu chế biến từ 20 mm xuống 14 mm",
  "files": {
-  "server.py": "2e1497db16070acd3d17578da8efa585b3ce3f822b9c2213c44a9e001a10888b",
+  "server.py": "0d2ec902e34f159f4af96dd6d271590117ceab41e24f20840f61e6dbe7273e77",
   "index.html": "4b36281b8735f082d8db1cbfe5098a721fc34004af6f6e55ec76911c1d783528",
-  "HUONG_DAN.md": "4084152b27bb2ef553a88aa7de901523edc2cdd4618485f71cc178da26bce0be",
+  "HUONG_DAN.md": "8992c2d195a8a70c81fadacc90f94bfc2077b36503afd170e6bcc501a33955a5",
   "chung-chi.pem": "09779d43b12d2d09cc5ccb8469580a2408693926d81ddab456bf9b9849930688"
  }
 }

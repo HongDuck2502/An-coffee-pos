@@ -102,7 +102,7 @@ Vào **Cài đặt → In ấn**. Chọn máy in cho hóa đơn và cho từng k
 - **Máy in đã cài trong Windows** (USB hoặc LAN): chọn theo tên trong danh sách.
 - **Máy in LAN chưa cài**: chọn *Máy in LAN, nhập IP…*. Máy tính và máy in phải chung mạng. Xem IP bằng cách tắt máy in, giữ nút FEED rồi bật lại, máy sẽ in ra tờ thông số. Nên đặt IP cố định.
 - Khu chế biến để trống thì in chung máy in hóa đơn.
-- Phiếu chế biến chừa trống 20 mm ở đầu để kẹp vào thanh giữ bill mà không che số bàn. Thanh kẹp sâu hơn hoặc nông hơn thì đổi số mm ở *Cài đặt → In ấn → Chừa trống đầu phiếu chế biến*.
+- Phiếu chế biến chừa trống 14 mm ở đầu để kẹp vào thanh giữ bill mà không che số bàn. Thanh kẹp sâu hơn hoặc nông hơn thì đổi số mm ở *Cài đặt → In ấn → Chừa trống đầu phiếu chế biến*.
 - In bị tràn hoặc thiếu mép phải: đổi khổ giấy sang *80 mm, máy 180 dpi* hoặc *58 mm*.
 
 **Tem dán cốc qua mạng LAN:** máy in tem cắm dây mạng thì vào *Cài đặt → Tem dán cốc*, chọn *Máy in tem LAN, nhập IP…*, gõ IP máy in tem (ví dụ 192.168.1.200), bấm *In thử* rồi *Lưu cài đặt*. Không cần cài driver. Cỡ giấy lấy theo ô *Cỡ tem*.
