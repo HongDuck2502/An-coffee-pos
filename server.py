@@ -33,7 +33,7 @@ ANH = os.path.join(DATA, 'anh')  # ảnh món, tên tệp lưu ở items.photo
 HOST = '127.0.0.1'  # chỉ chính máy này mở được
 PORT = int(os.environ.get('POS_PORT') or 8090)
 LOCK = threading.Lock()
-VERSION = '1.3.4'
+VERSION = '1.3.5'
 KHO = 'HongDuck2502/An-coffee-pos'  # kho GitHub chứa bản cập nhật, dạng 'tài-khoản/tên-kho'. Trống thì ẩn phần cập nhật
 NGUON = os.environ.get('POS_NGUON') or (KHO and 'https://raw.githubusercontent.com/%s/main/' % KHO)
 TEP = ('server.py', 'index.html', 'HUONG_DAN.md', 'chung-chi.pem')  # chỉ những tệp này được thay khi cập nhật
@@ -162,6 +162,12 @@ def init_db():
             c.execute("alter table cancels add column nguoi text default ''")
         # Nhân viên lấy từ app quản lý quán. Nhớ PIN (đã băm) của lần đăng nhập được gần nhất để laptop tắt vẫn mở ca được
         c.execute('create table if not exists nv(id integer primary key, name text, muoi text, bam text)')
+        if 'ship' not in cot('orders'):
+            c.execute('alter table orders add column ship integer default 0')
+            c.execute('alter table orders add column ship_nv_id integer default 0')
+            c.execute("alter table orders add column ship_nv text default ''")
+            c.execute("alter table orders add column ql_ban text default ''")
+            c.execute("update orders set ql_ban='-' where status<>'open'")  # hóa đơn cũ không gửi sang kho
         if 'loai' not in cot('opts'):  # loai: duong, da (chỉnh trong Cài đặt); md: mục tự chọn sẵn
             c.execute("alter table opts add column loai text default ''")
             c.execute('alter table opts add column md integer default 0')
@@ -232,7 +238,7 @@ def full(c, o):
         o['gross'] = sum(x['price'] * x['qty'] for x in o['lines'])
         v = o['gross'] * o['disc_value'] // 100 if o['disc_type'] == '%' else o['disc_value']
         o['discount'] = min(v, o['gross'])
-        o['total'] = o['gross'] - o['discount']
+        o['total'] = o['gross'] - o['discount'] + o['ship']  # tiền ship khách trả, không bị giảm giá
     return o
 
 
@@ -242,7 +248,7 @@ def open_shift(c):
 
 def shift_sum(c, s):
     r = one(c, "select count(*) n, coalesce(sum(total),0) total, coalesce(sum(discount),0) discount, "
-               "coalesce(sum(cash),0) cash, coalesce(sum(bank),0) bank, coalesce(sum(card),0) card "
+               "coalesce(sum(cash),0) cash, coalesce(sum(bank),0) bank, coalesce(sum(card),0) card, coalesce(sum(ship),0) ship "
                "from orders where shift_id=? and status='paid'", (s['id'],))
     r['moves'] = rows(c, 'select * from cash_moves where shift_id=? order by id', (s['id'],))
     for k in ('thu', 'chi'):
@@ -574,6 +580,18 @@ def a_discount(c, d):
     c.execute('update orders set disc_type=?, disc_value=? where id=?', (t, v, o['id']))
 
 
+def a_ship(c, d):
+    """Tiền ship khách trả (cộng vào hóa đơn) và người đi giao; app quản lý cộng tiền ship vào lương người đó."""
+    o = get_order(c, d.get('order_id'))
+    if o['table_id']:
+        raise E('Chỉ đơn mang về mới có tiền ship')
+    v = money(d.get('ship'), 'Tiền ship')
+    if v > 1000000:
+        raise E('Tiền ship tối đa 1,000,000')
+    nv = text(d, 'nv')[:60] if v else ''
+    c.execute('update orders set ship=?, ship_nv_id=?, ship_nv=? where id=?', (v, money(d.get('nv_id')) if nv else 0, nv, o['id']))
+
+
 def gop_dong(c, tu, den):
     """Dời món sang đơn khác, món giống hệt thì cộng số lượng vào dòng đã có."""
     for x in rows(c, 'select * from lines where order_id=? order by id', (tu,)):
@@ -597,6 +615,9 @@ def a_move(c, d):
         if to['id'] == o['id']:
             raise E('Hãy chọn đơn khác')
         gop_dong(c, o['id'], to['id'])
+        if o['ship']:
+            c.execute("update orders set ship=ship+?, ship_nv_id=case when ship_nv='' then ? else ship_nv_id end, "
+                      "ship_nv=case when ship_nv='' then ? else ship_nv end where id=?", (o['ship'], o['ship_nv_id'], o['ship_nv'], to['id']))
         c.execute('update cancels set order_id=? where order_id=?', (to['id'], o['id']))
         c.execute('delete from orders where id=?', (o['id'],))
         return {'order_id': to['id']}
@@ -685,9 +706,13 @@ def a_pay(c, d):
               'cash=?, bank=?, card=?, given=?, thu_ngan=? where id=?',
               (seq, 'HD%06d' % seq, now(), s['day'], s['id'], o['gross'], o['discount'], o['total'],
                cash, bank, card, given, s['dang'] or s['who'], o['id']))
+    if setting(c, 'ql_url'):
+        CO_BAO.set()
     cach = ', '.join('%s %s' % (t, '{:,}'.format(v)) for t, v in (('Tiền mặt', cash), ('Chuyển khoản', bank), ('Thẻ', card)) if v)
     them_bao(c, 'tt', 'Thanh toán · %s · %s đ' % (o['label'], '{:,}'.format(o['total'])),
-             '%s lúc %s\n%s\nThu ngân: %s' % ('HD%06d' % seq, now()[11:16], cach or '0 đ', s['dang'] or s['who']))
+             '%s lúc %s\n%s%s\nThu ngân: %s' % ('HD%06d' % seq, now()[11:16], cach or '0 đ',
+                                                  '\nGồm ship %s đ%s' % ('{:,}'.format(o['ship']), ' (%s)' % o['ship_nv'] if o['ship_nv'] else '') if o['ship'] else '',
+                                                  s['dang'] or s['who']))
     return {'bill': full(c, get_order(c, o['id'], None)), 'ticket': ticket, 'con': con}  # con: đơn còn lại ở bàn
 
 
@@ -713,7 +738,9 @@ def a_void(c, d):
         raise E('Cần ghi lý do hủy hóa đơn')
     if not s or s['id'] != o['shift_id']:
         raise E('Ca của hóa đơn này đã chốt nên không hủy được')
-    c.execute("update orders set status='void', void_reason=? where id=?", (text(d, 'reason'), o['id']))
+    c.execute("update orders set status='void', void_reason=?, ql_ban=case when ql_ban='-' then '-' else '' end where id=?", (text(d, 'reason'), o['id']))
+    if setting(c, 'ql_url'):
+        CO_BAO.set()
 
 
 def a_shift_open(c, d):
@@ -771,7 +798,8 @@ def a_shifts(c, d):
 def a_report(c, d):
     p, w = span(d), "from orders where status='paid' and day between ? and ?"
     r = one(c, 'select count(*) n, coalesce(sum(gross),0) gross, coalesce(sum(discount),0) discount, coalesce(sum(total),0) '
-               'total, coalesce(sum(cash),0) cash, coalesce(sum(bank),0) bank, coalesce(sum(card),0) card ' + w, p)
+               'total, coalesce(sum(cash),0) cash, coalesce(sum(bank),0) bank, coalesce(sum(card),0) card, coalesce(sum(ship),0) ship ' + w, p)
+    r['shipper'] = rows(c, "select ship_nv k, count(*) n, sum(ship) v " + w + " and ship>0 group by 1 order by v desc", p)
     for key, col in (('days', 'day'), ('hours', 'substr(closed,12,2)'), ('tables', 'label')):
         r[key] = rows(c, 'select %s k, count(*) n, sum(total) v %s group by 1 order by %s' %
                       (col, w, 'v desc' if key == 'tables' else 'k'), p)
@@ -1360,6 +1388,29 @@ def gui_tb():
             c.close()
 
 
+def bao_ban():
+    """Gửi hóa đơn (món đã bán để trừ kho theo công thức, tiền ship để cộng lương) sang app quản lý quán.
+    Laptop tắt hoặc app quản lý chưa có chỗ nhận thì để lại, lần sau gửi tiếp trong vòng 7 ngày."""
+    with LOCK:
+        c = connect()
+        L = rows(c, "select * from orders where ql_ban='' and status in ('paid','void') and closed>=? order by id limit 30",
+                 ((datetime.datetime.now() - datetime.timedelta(days=7)).strftime('%Y-%m-%d %H:%M:%S'),)) if setting(c, 'ql_url') else []
+        for o in L:
+            o['mon'] = [{'item_id': x['item_id'], 'name': x['name'], 'size': x['size'], 'qty': x['qty'], 'tops': [t['n'] for t in x['tops']]}
+                        for x in load_lines(c, o['id'])]
+        c.close()
+    if not L:
+        return
+    r = ql_goi('/api/pos/ban', {'ds': [dict({k: o[k] for k in ('id', 'code', 'day', 'status', 'total', 'ship', 'ship_nv_id', 'ship_nv', 'mon')}, ts=o['closed'])
+                                       for o in L]}, cho=8)
+    tt = {o['id']: o['status'] for o in L}
+    with LOCK:
+        c = connect()
+        with c:  # hóa đơn vừa bị hủy trong lúc gửi thì giữ lại để gửi bản đã hủy
+            c.executemany("update orders set ql_ban=? where id=? and ql_ban='' and status=?", [(now(), i, tt[i]) for i in r.get('nhan') or [] if i in tt])
+        c.close()
+
+
 def bao_huy():
     """Gửi món nhân viên hủy sang app quản lý quán để chủ quán duyệt. Laptop tắt thì để lại, lần sau gửi tiếp trong vòng 7 ngày."""
     with LOCK:
@@ -1394,6 +1445,12 @@ def bao_nen():
         except Exception as e:  # noqa
             if not isinstance(e, OSError):
                 print('Chưa gửi được thông báo về điện thoại, sẽ gửi lại:', e, flush=True)
+        try:
+            bao_ban()
+        except MatNoi:  # laptop tắt hoặc app quản lý chưa có chỗ nhận: chờ lần sau
+            pass
+        except Exception as e:  # noqa
+            print('Chưa gửi được hóa đơn sang app quản lý, sẽ gửi lại:', e, flush=True)
         try:
             bao_huy()
         except MatNoi:  # laptop tắt: chờ lần sau, không in lỗi mỗi phút

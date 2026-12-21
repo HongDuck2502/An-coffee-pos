@@ -1,10 +1,10 @@
 {
- "version": "1.3.4",
- "note": "In kèm mã QR trên hóa đơn khi thanh toán chuyển khoản; thông báo về điện thoại (ntfy) khi khách vào, khách thanh toán, hủy món",
+ "version": "1.3.5",
+ "note": "Tiền ship cho đơn mang về (cộng vào hóa đơn, chọn người đi giao); gửi hóa đơn sang app quản lý để trừ kho và cộng tiền ship vào lương",
  "files": {
-  "server.py": "eb7be943afaa027463991de319215bb9ef8de16a5fc350549bc9095f359dc21f",
-  "index.html": "ca5605aabe4ac3117957eff8d226f88a1090a7d95fea49b0ded209b2f8e82804",
-  "HUONG_DAN.md": "bac65781f23200c7516272da4fa61f437d9d3d1689524c47a8228e4364dc7444",
+  "server.py": "5e7cb3c793381db9cb9063756a8a45d0507a63f4ed49744ae271eb54987b2fc2",
+  "index.html": "b441f8c28520bc740e8ef88de543744644e263a15e499f11fa7df5a6a8627c31",
+  "HUONG_DAN.md": "e5b9b2342e5b5f1a20b82c0eb9cb877c16c1be24313e494218c4e7dbe5a976c6",
   "chung-chi.pem": "09779d43b12d2d09cc5ccb8469580a2408693926d81ddab456bf9b9849930688"
  }
 }

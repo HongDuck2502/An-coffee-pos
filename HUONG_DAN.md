@@ -59,6 +59,12 @@ Có sẵn 8 ô mang về, *MV 1* đến *MV 8*. Bấm thẳng vào ô, hoặc b�
 - Hủy món đã báo chế biến phải ghi lý do, phần mềm in phiếu hủy và đưa vào báo cáo. Đã nối app quản lý quán thì nhân viên hủy được ngay, không cần mã PIN chủ quán: món hủy tự gửi về app quản lý, điện thoại chủ quán nhận thông báo, chủ quán xem ở trang *Két tiền* và bấm *Đồng ý* hoặc *Không đồng ý*. Laptop đang tắt thì gửi sau khi bật lại (trong 7 ngày). Chủ quán có mặt thì nhập mã PIN để hủy, khi đó không gửi duyệt.
 - Thanh toán được bằng tiền mặt, chuyển khoản, thẻ, hoặc kết hợp.
 
+## Đơn ship
+
+Đơn mang về có thêm nút **Ship** cạnh *Giảm giá*. Bấm vào, nhập tiền ship khách trả (hoặc chạm mức có sẵn) và chạm tên **người đi giao**, rồi *Lưu*. Tiền ship cộng vào tổng khách phải trả và in thành dòng riêng trên hóa đơn; giảm giá chỉ tính trên tiền hàng, không trừ vào tiền ship. Nhập lúc nào cũng được trước khi thanh toán; sửa hoặc bỏ thì bấm lại nút Ship.
+
+Danh sách người đi giao lấy từ app quản lý quán. Đã nối app quản lý thì mỗi hóa đơn được gửi sang đó (món đã bán để trừ kho theo công thức, tiền ship để cộng vào lương người đi giao); laptop tắt thì gửi bù khi bật lại (trong 7 ngày), hủy hóa đơn thì gửi lại để hoàn. Báo cáo và phiếu chốt ca có dòng *Tiền ship* (đã nằm trong doanh thu); file Excel báo cáo có tiền ship theo từng người.
+
 ## Mức đường, mức đá
 
 Khi gọi món, đường và đá nằm chung khối *Topping*, bấm mốc 0, 30, 50 hoặc 70%. Không bấm nghĩa là bình thường. Mốc đã chọn in đậm trên tem và có trên phiếu pha chế. Muốn 2 cốc cùng món khác mức: chạm vào món trong đơn rồi bấm *Mỗi phần một khác*.
