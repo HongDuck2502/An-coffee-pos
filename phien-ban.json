@@ -1,9 +1,9 @@
 {
- "version": "1.4.3",
- "note": "Tiền ship nằm cuối danh sách món trong popup thanh toán. Chủ quán cập nhật phần mềm từ xa qua điện thoại (Cài đặt → Cập nhật phần mềm). Ghi lại món bị bớt, xóa khi chưa báo chế biến, xem trong Báo cáo.",
+ "version": "1.4.4",
+ "note": "Tổng tiền hàng trong popup thanh toán cộng cả tiền ship.",
  "files": {
-  "server.py": "288f0e68c596d32a99eba859ee9a4d243b6dc2feb8497cd32db5d7093ee6da8f",
-  "index.html": "96510ca587b37761e3dd0de9e477f8f3d2febaaac716c5d32534ecdef939f91d",
+  "server.py": "da79b8bd53ad7d92f50003c910f09eac9a77008e773f92fc634722378d6143c3",
+  "index.html": "7d322e1079a14b710eb4c9061762a768baee723df6e725c8f28484e165da1b69",
   "HUONG_DAN.md": "9671477a88d4a0e5d999f3c1ca4ebf29b74e5d20d44b81a4003d4a5da7292a36",
   "chung-chi.pem": "09779d43b12d2d09cc5ccb8469580a2408693926d81ddab456bf9b9849930688"
  }
