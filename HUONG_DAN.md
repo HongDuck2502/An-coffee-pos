@@ -87,6 +87,18 @@ Máy bán hàng báo về điện thoại của bạn khi **khách vào** (bàn 
 
 Ai biết tên kênh cũng đọc được tin, nên đừng đặt tên dễ đoán và đừng chia sẻ. Máy bán hàng cần Internet; mất mạng thì vẫn bán bình thường, tin sẽ gửi bù khi có mạng lại (tin cũ quá 2 giờ thì bỏ). Hủy món vẫn gửi sang app quản lý để bạn duyệt như trước.
 
+## Điện thoại vào POS
+
+Chủ quán và nhân viên dùng được POS trên điện thoại. **Chủ quán** đăng nhập bằng mã PIN chủ quán, làm được mọi việc như ở quầy. **Nhân viên** đăng nhập bằng tên + mã PIN chấm công (lấy từ app quản lý quán), chỉ order, báo chế biến, chuyển/tách đơn, ghi tiền ship; không thu tiền, không giảm giá, không xem báo cáo. Phiếu chế biến, tem, hóa đơn bấm từ điện thoại đều do **máy quầy in ra**, nên máy quầy phải đang mở POS (phiếu chờ quá 30 phút thì bỏ). Đơn order ở điện thoại hiện ngay ở quầy và ngược lại (vài giây).
+
+**Bật ở máy quầy:** *Cài đặt → Điện thoại vào POS*, tick *Cho điện thoại, máy tính bảng vào POS*, *Lưu cài đặt*. Lần đầu Windows hỏi có cho Python dùng mạng không: bấm **Allow access** (tick cả hai ô mạng). Ngay dưới ô vừa tick hiện địa chỉ để mở trên điện thoại, dạng `http://192.168.1.x:8099`. Nên đặt IP cố định cho máy quầy trong modem để địa chỉ không đổi.
+
+**Ở quán:** điện thoại bắt Wi-Fi quán, mở Safari/Chrome vào địa chỉ trên, chọn tên, nhập PIN. Muốn mở nhanh thì *Thêm vào Màn hình chính*. Mỗi lần đăng nhập dùng được 12 giờ; bấm *Thoát* khi đưa máy cho người khác.
+
+**Ở xa (qua Tailscale):** máy quầy Windows 7 không cài được Tailscale, nên **laptop quán** (đang có Tailscale cho app quản lý) chuyển tiếp cổng 8099 sang máy quầy. Làm một lần trên laptop quán: chép file `cau-noi-laptop.bat` vào laptop, bấm chuột phải → *Run as administrator*, nhập IP máy quầy (xem ở *Cài đặt → Điện thoại vào POS*). File tự đặt chuyển tiếp cổng và mở tường lửa chỉ cho máy trong Tailscale của bạn, cuối cùng in ra địa chỉ dạng `http://100.x.x.x:8099`.
+
+Sau đó trên điện thoại bật Tailscale, mở địa chỉ đó (địa chỉ Tailscale của laptop, cổng 8099) ở đâu cũng được. Laptop quán phải bật và có mạng thì mới vào từ xa được. Máy quầy phải giữ **IP cố định** (đặt trong modem); đổi IP thì chạy lại file với IP mới.
+
 ## Nhân viên mở ca
 
 Đã nối app quản lý quán (xem *Cách nối* bên dưới) thì nhân viên mở ca bằng tên và **mã PIN chấm công** của mình: *Ca & két → Mở ca*, chạm vào tên, nhập PIN, nhập tiền trong két. Danh sách nhân viên và PIN lấy từ app quản lý, không phải nhập lại ở đây. Ai chưa có PIN thì đặt ở app quản lý.

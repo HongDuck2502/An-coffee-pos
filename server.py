@@ -31,9 +31,10 @@ DB = os.path.join(DATA, 'pos.db')
 BACKUP = os.path.join(DATA, 'sao-luu')
 ANH = os.path.join(DATA, 'anh')  # ảnh món, tên tệp lưu ở items.photo
 HOST = '127.0.0.1'  # chỉ chính máy này mở được
+XA_PORT = int(os.environ.get('POS_XA_PORT') or 8099)  # cổng cho điện thoại, máy khác trong mạng quán (bật trong Cài đặt, phải đăng nhập)
 PORT = int(os.environ.get('POS_PORT') or 8090)
 LOCK = threading.Lock()
-VERSION = '1.3.5'
+VERSION = '1.4.0'
 KHO = 'HongDuck2502/An-coffee-pos'  # kho GitHub chứa bản cập nhật, dạng 'tài-khoản/tên-kho'. Trống thì ẩn phần cập nhật
 NGUON = os.environ.get('POS_NGUON') or (KHO and 'https://raw.githubusercontent.com/%s/main/' % KHO)
 TEP = ('server.py', 'index.html', 'HUONG_DAN.md', 'chung-chi.pem')  # chỉ những tệp này được thay khi cập nhật
@@ -72,6 +73,8 @@ create table if not exists cancels(
   reason text, ts text, day text);
 create table if not exists tb(
   id integer primary key autoincrement, ts text, tieu_de text, noi_dung text, muc integer default 3, gui text default '');
+create table if not exists in_cho(
+  id integer primary key autoincrement, ts text, viec text, xong text default '');
 create table if not exists shifts(
   id integer primary key autoincrement, who text, opened text, day text, start integer default 0,
   closed text, counted integer, note text default '', summary text);
@@ -91,7 +94,7 @@ DEFAULTS = {'shop': 'An Coffee & Food', 'address': '', 'phone': '', 'footer': 'A
             'prn_bill': '', 'prn_pc': '', 'prn_bep': '', 'prn_k3': '', 'prn_k4': '',
             'prn_tem': '', 'tem_w': '50', 'tem_h': '30',  # tem dán cốc, mm. prn_tem trống: tự tìm MAYTEM, '-': không in
             'so_mv': '8',  # số ô mang về hiện sẵn
-            'bao_huy': '0', 'bao_kenh': '', 'bao_vao': '0', 'bao_tt': '0',  # báo về điện thoại qua app ntfy: hủy món, khách vào, thanh toán
+            'bao_huy': '0', 'bao_kenh': '', 'bao_vao': '0', 'bao_tt': '0', 'xa_bat': '0',  # báo về điện thoại qua app ntfy: hủy món, khách vào, thanh toán
             # Mã QR chuyển khoản theo chuẩn VietQR
             'qr_bat': '0', 'qr_bin': '', 'qr_stk': '', 'qr_ten': '', 'qr_nd': 'An Coffee', 'qr_tt': '1', 'qr_tam': '1',
             'ql_url': ''}  # địa chỉ app quản lý quán, ví dụ http://192.168.1.20:8080
@@ -512,14 +515,14 @@ def a_line_set(c, d):
         # Nhân viên hủy (không nhập mã PIN chủ quán) thì gửi sang app quản lý quán cho chủ quán duyệt
         bao = bool(setting(c, 'ql_url')) and (bool(d.get('_khoa')) or not co_pin(c))
         s = open_shift(c)
+        ng = d.get('_nguoi') or ((s['dang'] or s['who']) if s else '')
         c.execute('insert into cancels(order_id,label,name,qty,amount,reason,ts,day,bao,nguoi) values(?,?,?,?,?,?,?,?,?,?)',
-                  (o['id'], o['label'], (x['name'] + ' ' + x['size']).strip(), n, n * x['price'], reason, now(), today(), '' if bao else '-',
-                   (s['dang'] or s['who']) if s else ''))
+                  (o['id'], o['label'], (x['name'] + ' ' + x['size']).strip(), n, n * x['price'], reason, now(), today(), '' if bao else '-', ng))
         if bao:
             CO_BAO.set()
         them_bao(c, 'huy', 'Hủy món · ' + o['label'],
                  '%s x%d (%s đ)\nLý do: %s\n%slúc %s%s' % ((x['name'] + ' ' + x['size']).strip(), n, '{:,}'.format(n * x['price']), reason,
-                                               ('Người hủy: %s, ' % (s['dang'] or s['who'])) if s else '', now()[11:16],
+                                               ('Người hủy: %s, ' % ng) if ng else '', now()[11:16],
                                                ' · chờ bạn duyệt trên app quản lý' if bao else ''), 4)
         if x['khu']:
             ticket = {'label': o['label'], 'cancel': reason, 'ts': now(),
@@ -1256,6 +1259,8 @@ def a_pin_set(c, d):
     if p and not re.match(r'^\d{4,8}$', p):
         raise E('Mã PIN gồm 4 đến 8 chữ số')
     PHIEN.clear()
+    for k in [k for k, v in XA.items() if v['vai'] == 'chu']:
+        XA.pop(k, None)
     muoi = secrets.token_hex(8)
     c.execute("insert or replace into settings values('pin',?)", (muoi + '$' + bam(p, muoi) if p else '',))
     return phien_moi()
@@ -1651,6 +1656,8 @@ def a_settings(c, d):
     for k in DEFAULTS:
         if k in d:
             c.execute('update settings set value=? where key=?', (text(d, k), k))
+    if 'xa_bat' in d:
+        threading.Thread(target=xa_mo, daemon=True).start()  # chờ lưu xong rồi mới mở hoặc đóng cổng
 
 
 RUN = r'Software\Microsoft\Windows\CurrentVersion\Run'
@@ -1776,10 +1783,124 @@ def kiem_tra():
     print('KIEM TRA DAT ' + VERSION)
 
 
+# ------------------------------------------------------------ điện thoại, máy khác trong mạng quán
+XA, XA_SRV, XA_LOI, DOI = {}, [None], [''], [0]  # phiên điện thoại {mã: {vai, ten, nv_id, het}}; DOI: tăng mỗi lần dữ liệu đổi
+BOOT = secrets.token_hex(4)  # mỗi lần mở phần mềm một mã, để trang biết số DOI đếm lại từ đầu
+XA_HAN = 12 * 3600  # 12 giờ không dùng thì phải đăng nhập lại
+NV_DUOC = {'state', 'line_add', 'line_edit', 'line_set', 'line_note', 'send', 'move', 'split', 'ship', 'in_gui', 'xa_ra', 'nv_ds', 'doi'}  # nhân viên: chỉ order
+XA_CAM = {'update', 'update_check', 'autostart', 'print', 'tem', 'in_lay', 'unlock', 'lock'}  # máy quầy mới làm được
+CHI_DOC = {'state', 'bills', 'bill', 'report', 'shifts', 'shift_last', 'printers', 'menu_export', 'items_removed', 'doi'}
+
+
+IP_NHO = [0, []]
+
+
+def lan_ips():
+    if IP_NHO[0] > time.time():  # nhớ 1 phút để mỗi lần bấm ở quầy không phải dò lại card mạng
+        return IP_NHO[1]
+    ips = set()
+    try:
+        ips.update(socket.gethostbyname_ex(socket.gethostname())[2])
+    except OSError:
+        pass
+    try:
+        s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+        s.connect(('192.168.1.1', 9))  # không gửi gì, chỉ để biết card mạng nào ra mạng quán
+        ips.add(s.getsockname()[0])
+        s.close()
+    except OSError:
+        pass
+    IP_NHO[:] = [time.time() + 60, sorted(i for i in ips if not i.startswith(('127.', '169.254.')))]
+    return IP_NHO[1]
+
+
+def xa_mo():
+    """Mở hoặc đóng cổng cho điện thoại theo Cài đặt. Cổng riêng, máy quầy vẫn dùng localhost như cũ."""
+    with LOCK:
+        c = connect()
+        bat = setting(c, 'xa_bat') == '1'
+        c.close()
+    if bat and not XA_SRV[0]:
+        try:
+            XA_SRV[0] = Server(('0.0.0.0', XA_PORT), XaHandler)
+            XA_LOI[0] = ''
+            threading.Thread(target=XA_SRV[0].serve_forever, daemon=True).start()
+            print('Điện thoại trong mạng quán vào POS tại:', ', '.join('http://%s:%d' % (i, XA_PORT) for i in lan_ips()), flush=True)
+        except OSError as e:
+            XA_LOI[0] = 'Không mở được cổng %d cho điện thoại (%s)' % (XA_PORT, e)
+    elif not bat and XA_SRV[0]:
+        s, XA_SRV[0] = XA_SRV[0], None
+        s.shutdown()
+        s.server_close()
+        XA.clear()
+
+
+def xa_vao(d):
+    """Điện thoại đăng nhập: chủ quán bằng mã PIN chủ quán, nhân viên bằng tên + PIN chấm công (app quản lý quán)."""
+    pin = text(d, 'pin')
+    if not pin:
+        raise E('Hãy nhập mã PIN')
+    if d.get('chu'):
+        with LOCK:
+            c = connect()
+            try:
+                if not co_pin(c):
+                    raise E('Chưa đặt mã PIN chủ quán. Hãy đặt ở máy quầy: Cài đặt → Mã PIN chủ quán.')
+                PHIEN.pop(a_unlock(c, {'pin': pin}), None)  # chỉ dùng để kiểm PIN, có đếm số lần sai
+            finally:
+                c.close()
+        p = {'vai': 'chu', 'ten': 'Chủ quán', 'nv_id': 0}
+    else:
+        i = money(d.get('id'), 'Nhân viên')
+        p = {'vai': 'nv', 'ten': nv_kiem(i, pin), 'nv_id': i}
+    t = secrets.token_hex(16)
+    XA[t] = dict(p, het=time.time() + XA_HAN)
+    return {'xa': t, 'vai': p['vai'], 'ten': p['ten']}
+
+
+def xa_kiem(t):
+    p = XA.get(t or '')
+    if not p or p['het'] < time.time():
+        XA.pop(t or '', None)
+        return None
+    p['het'] = time.time() + XA_HAN
+    return p
+
+
+def a_xa_ra(c, d):
+    XA.pop(text(d, '_xa'), None)
+
+
+def a_doi(c, d):
+    return DOI[0]
+
+
+def a_in_gui(c, d):
+    """Điện thoại không tự in: gửi phiếu về hàng chờ, máy quầy lấy ra in bằng máy in của quầy."""
+    pages = [{'h': str(p.get('h') or '')[:300000], 'k': str(p.get('k') or '')[:20]} for p in (d.get('pages') or [])[:20] if p and p.get('h')]
+    if pages or d.get('tem'):
+        c.execute('insert into in_cho(ts,viec) values(?,?)', (now(), json.dumps({'pages': pages, 'tem': d.get('tem')}, ensure_ascii=False)))
+
+
+def in_lay():
+    """Máy quầy lấy phiếu điện thoại gửi về để in. Phiếu chờ quá 30 phút (máy quầy tắt) thì bỏ, tránh in món cũ."""
+    with LOCK:
+        c = connect()
+        with c:
+            c.execute("update in_cho set xong='bo' where xong='' and ts<?", ((datetime.datetime.now() - datetime.timedelta(minutes=30)).strftime('%Y-%m-%d %H:%M:%S'),))
+            c.execute("delete from in_cho where xong<>'' and ts<?", ((datetime.datetime.now() - datetime.timedelta(days=2)).strftime('%Y-%m-%d %H:%M:%S'),))
+            L = rows(c, "select * from in_cho where xong='' order by id")
+            c.executemany('update in_cho set xong=? where id=?', [(now(), x['id']) for x in L])
+        c.close()
+    return {'viec': [json.loads(x['viec']) for x in L], 'doi': DOI[0]}
+
+
 ACTIONS = {k[2:]: v for k, v in list(globals().items()) if k.startswith('a_')}
 
 
 class Handler(BaseHTTPRequestHandler):
+    xa = False  # True: cổng cho điện thoại
+
     def log_message(self, *args):
         pass
 
@@ -1793,7 +1914,8 @@ class Handler(BaseHTTPRequestHandler):
         self.wfile.write(b)
 
     def host_ok(self):
-        return (self.headers.get('Host') or '').split(':')[0] in ('localhost', '127.0.0.1')
+        # cổng điện thoại vào bằng IP nào cũng được vì đã bắt đăng nhập; cổng máy quầy chỉ nhận localhost
+        return self.xa or (self.headers.get('Host') or '').split(':')[0] in ('localhost', '127.0.0.1')
 
     def do_GET(self):
         m = re.match(r'^/anh/(\d+-[0-9a-f]{12}\.jpg)$', self.path)
@@ -1812,6 +1934,19 @@ class Handler(BaseHTTPRequestHandler):
             return self.reply(404, 'Not found')
         try:
             req = json.loads(self.rfile.read(int(self.headers.get('Content-Length') or 0)).decode('utf-8'))
+            p, act = None, req.get('action')
+            if self.xa:
+                if act in ('xa_vao', 'nv_ds') and not xa_kiem(req.get('xa')):  # màn đăng nhập: danh sách tên nhân viên, kiểm PIN
+                    return self.reply(200, json.dumps({'ok': True, 'res': (xa_vao if act == 'xa_vao' else nv_ds)(req.get('data') or {})}, ensure_ascii=False), 'application/json; charset=utf-8')
+                p = xa_kiem(req.get('xa'))
+                if not p:
+                    return self.reply(200, json.dumps({'ok': False, 'error': 'Hãy đăng nhập lại', 'xa_ra': True}, ensure_ascii=False), 'application/json; charset=utf-8')
+                if act in XA_CAM or (p['vai'] == 'nv' and act not in NV_DUOC):
+                    raise E('Việc này làm ở máy quầy' if act in XA_CAM else 'Việc này cần chủ quán')
+                if act == 'doi':  # điện thoại hỏi mỗi vài giây xem có gì mới, không cần gửi cả dữ liệu
+                    return self.reply(200, json.dumps({'ok': True, 'res': DOI[0]}), 'application/json; charset=utf-8')
+            elif act == 'in_lay':
+                return self.reply(200, json.dumps({'ok': True, 'res': in_lay()}, ensure_ascii=False), 'application/json; charset=utf-8')
             if req.get('action') == 'print':
                 raw_print(req.get('data') or {})
                 return self.reply(200, '{"ok": true}', 'application/json; charset=utf-8')
@@ -1844,15 +1979,22 @@ class Handler(BaseHTTPRequestHandler):
                 try:
                     d, mo = dict(req.get('data') or {}), da_mo(c, req.get('tok'))
                     d.pop('_khoa', None)
+                    d.pop('_nguoi', None)
+                    if p:  # điện thoại: chủ quán làm được mọi việc, nhân viên luôn như chưa nhập PIN
+                        mo, d['_nguoi'], d['_xa'] = p['vai'] == 'chu', p['ten'], req.get('xa')
                     if not mo:
                         if can_pin(c, req['action'], d):
                             raise Khoa('Cần mã PIN chủ quán')
                         d['_khoa'] = True
                     with c:
                         res = fn(c, d)
+                    if req['action'] not in CHI_DOC:
+                        DOI[0] += 1
                     if req['action'] in ('unlock', 'pin_set'):
                         mo = True
-                    out = {'ok': True, 'res': res, 'state': dict(state(c), pin=bool(co_pin(c)), mo=mo and req['action'] != 'lock')}
+                    out = {'ok': True, 'res': res, 'state': dict(state(c), pin=bool(co_pin(c)), mo=mo and req['action'] != 'lock', doi=DOI[0], boot=BOOT,
+                                                                xa={'vai': p['vai'], 'ten': p['ten']} if p else None,
+                                                                xa_dc=['http://%s:%d' % (i, XA_PORT) for i in lan_ips()] if XA_SRV[0] and not p else [], xa_loi=XA_LOI[0])}
                 finally:
                     c.close()
         except E as e:
@@ -1865,6 +2007,10 @@ class Handler(BaseHTTPRequestHandler):
 
 class Server(ThreadingHTTPServer):
     allow_reuse_address = os.name != 'nt'  # Windows: không cho hai bản chạy chung cổng
+
+
+class XaHandler(Handler):
+    xa = True
 
 
 def open_browser(url):
@@ -1907,6 +2053,7 @@ def main():
     except Exception as e:  # noqa
         print('Không sao lưu tự động được:', e)
     threading.Thread(target=bao_nen, daemon=True).start()
+    xa_mo()
     print('An Coffee · Bán hàng đang chạy tại', url)
     print('Dữ liệu:', DB)
     print('GIỮ CỬA SỔ NÀY MỞ khi bán hàng. Đóng cửa sổ là tắt phần mềm.', flush=True)

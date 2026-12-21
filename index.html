@@ -100,7 +100,9 @@ dialog.tt{width:min(1240px,96vw);overflow:hidden}.tt form{display:grid;grid-temp
 .loat{background:var(--kem2);padding:8px 12px;border-radius:12px;margin:4px 0 8px}.sm2{display:grid;grid-template-columns:170px 1fr;gap:18px}.dsz{display:grid;grid-template-columns:1fr 120px 42px;gap:8px;margin:4px 0 8px}.dsz button{padding:0}
 .grid.ca .m{height:176px;padding:0 0 8px;overflow:hidden}.grid.ca .m>span:not(.pic){padding-left:10px;padding-right:10px}.m .pic{height:110px;width:100%;display:flex;align-items:center;justify-content:center;background:var(--kem2);flex:none;padding:0!important}.m .pic img{object-fit:contain}.m .pic .ka{font-size:20px}.grid.ca .m .tn{font-weight:600;line-height:1.2;font-size:14px;max-height:34px;overflow:hidden}
 @media(max-width:1100px){.td2{grid-template-columns:1fr}.nhom{position:static;flex-direction:row;flex-wrap:wrap;max-height:130px}}
+#dt{display:none}.dnx{max-width:440px;margin:6vh auto}.dnx .chips button{min-height:52px;font-size:17px;padding:8px 18px}.dnx input{font-size:26px;letter-spacing:6px;text-align:center;width:100%}
 @media(max-width:1000px){main.ban{grid-template-columns:minmax(0,1fr) 44vw}nav a{padding:8px}.bep{grid-template-columns:1fr}}
+@media(max-width:700px){nav{overflow-x:auto;white-space:nowrap;padding:6px 8px}nav>b{display:none}nav a{padding:8px 10px}main{padding:10px}main.ban{grid-template-columns:minmax(0,1fr);padding:8px 8px 72px;gap:8px}main.ban.xp>.col:not(.phieu){display:none}main.ban:not(.xp)>.phieu{display:none}#dt{display:flex;position:fixed;left:0;right:0;bottom:0;gap:8px;padding:8px;background:var(--kem);border-top:1px solid var(--vien);z-index:5}#dt button{flex:1;min-height:50px;font-size:16px}.timban{flex-wrap:wrap}.timban input{flex:1 1 100%;order:5}.timban #mv{margin-left:auto}.grid{grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:8px}dialog.tt{overflow:auto}.tt form{display:block;height:auto}.tt h2{padding:16px}.ttm{max-height:38vh;padding:0 12px}.ttp{border-left:0;border-top:1px solid var(--vien);padding:14px}.tt .act{position:sticky;bottom:0;background:#fff;border-left:0}.tt #tp1{margin:0 12px 8px}}
 </style>
 </head><body>
 <nav id="nav"></nav><main id="main"></main><div id="toast" role="status"></div>
@@ -127,19 +129,28 @@ function toast(t, bad) {
   $('#toast').append(d); setTimeout(() => d.remove(), bad ? 4500 : 2200);
 }
 let tok = ''; // phiên đã nhập mã PIN chủ quán
+// Điện thoại, máy khác trong mạng quán: phải đăng nhập; in ấn gửi về máy quầy in
+const XA_MAY = !['localhost', '127.0.0.1'].includes(location.hostname);
+let xaTok = XA_MAY ? localStorage.pos_xa || '' : '', xemP = false, doiCu = 0;
 async function goiApi(action, data) {
-  try { return await (await fetch('/api', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({action, data, tok})})).json(); }
-  catch (e) { toast('Mất kết nối với phần mềm. Hãy mở lại file Chay.bat.', 1); throw e; }
+  let j;
+  try { j = await (await fetch('/api', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({action, data, tok, xa: xaTok})})).json(); }
+  catch (e) { toast(XA_MAY ? 'Mất kết nối với máy quầy. Kiểm tra Wi-Fi (hoặc Tailscale khi ở xa).' : 'Mất kết nối với phần mềm. Hãy mở lại file Chay.bat.', 1); throw e; }
+  if (j.xa_ra && XA_MAY) { xaTok = ''; localStorage.removeItem('pos_xa'); $$('dialog').forEach(x => x.close()); dangNhap(); throw new Error(''); }
+  return j;
 }
 async function api(action, data = {}) {
   let j = await goiApi(action, data);
+  if (j.khoa && XA_MAY) { toast('Việc này cần chủ quán', 1); throw new Error('cần chủ quán'); }
   if (j.khoa) {
     if (!await hoiPin()) throw new Error('chưa nhập PIN');
     j = await goiApi(action, data);
     if (trang() === 'ban') { tok = ''; if (j.state) j.state.mo = false; } // ở màn bán hàng, mỗi lần nhập PIN chỉ làm được một việc
   }
   if (!j.ok) { toast(j.error, 1); throw new Error(j.error); }
-  S = j.state; KHU = Object.fromEntries([...MKHU.filter(k => S.settings['ten_' + k]).map(k => [k, S.settings['ten_' + k]]), ['', 'Không báo']]); return j.res;
+  // Hai yêu cầu chạy cùng lúc (tự cập nhật và thao tác) có thể về ngược thứ tự: bỏ trạng thái cũ hơn trạng thái đang có
+  if (S && j.state.boot === S.boot && j.state.doi < S.doi) return j.res;
+  S = j.state; doiCu = S.doi; KHU = Object.fromEntries([...MKHU.filter(k => S.settings['ten_' + k]).map(k => [k, S.settings['ten_' + k]]), ['', 'Không báo']]); return j.res;
 }
 // Không dùng run() vì hộp này mở ngay giữa một thao tác đang chạy
 function hoiPin() {
@@ -200,6 +211,7 @@ const PCSS = (rong, co, net) => `section{width:${rong};font:${co}px/1.25 "Segoe 
 const khung = (html, nap) => { const i = document.createElement('iframe'); i.style.cssText = 'position:fixed;width:700px;height:10px;border:0;left:-9999px;top:0'; i.srcdoc = html; i.onload = () => nap(i); document.body.append(i); };
 // Trang là chuỗi HTML (hóa đơn) hoặc {k: khu, h: HTML}. Đã chọn máy in thì gửi thẳng tới máy đó, chưa chọn thì hiện hộp thoại in.
 function print(pages) {
+  if (XA_MAY) { const P = pages.filter(Boolean).map(p => ({h: p.h || p, k: p.k || ''})); if (P.length) api('in_gui', {pages: P}).then(() => toast('Đã gửi phiếu về máy quầy in')).catch(() => {}); return; }
   const win = [];
   for (const p of pages.filter(Boolean)) { const h = p.h || p, to = (p.k && S.settings['prn_' + p.k]) || S.settings.prn_bill; to ? inThang(to, h, p.k) : win.push(h); }
   if (win.length) inWin(win);
@@ -253,6 +265,7 @@ const tem = (x, t, i, n) => {
   return `<div class="dau"><span>${t.them ? '<b>GỌI THÊM</b>' : esc(S.settings.shop)}</span><span>${gio(t.ts)}</span></div><div class="ten">${t.them ? '+ ' + [...M, ...K].join(', ') : ten(x)}</div><div class="phu">${[t.them ? 'Cho: ' + ten(x) : M.length + K.length && '+ ' + [M.length && `<span class="muc">${M.join(', ')}</span>`, ...K].filter(Boolean).join(', '), x.note && !t.them && '* ' + esc(x.note)].filter(Boolean).join('<br>')}</div><div class="cuoi"><span>${esc(t.ten || t.label)}</span><span>${i}/${n}</span><span>${t.them ? (them ? '+' + f(them) : '') : f(x.price)}</span></div>`;
 };
 function inTem(t, to) {
+  if (XA_MAY) { if (t && t.mv) api('in_gui', {tem: t}).catch(() => {}); return; }
   if (!t || !t.mv || !(to || S.may_tem)) return;
   const L = t.lines.filter(x => to || S.nhom.tem.includes(S.items.find(i => i.id === x.item_id)?.grp ?? x.grp)).flatMap(x => Array(x.qty).fill(x)), w = +S.settings.tem_w, h = +S.settings.tem_h;
   if (!L.length) return;
@@ -374,9 +387,12 @@ function pBan(m) {
   m.className = 'ban';
   if (cur.order && !don()) cur.order = null;
   m.innerHTML = `<section class="col"><div class="bar timban"><button data-v="ban" class="${view === 'ban' ? 'on2' : ''}">${demBan()}</button><button data-v="mon" class="${view === 'mon' ? 'on2' : ''}">Thực đơn</button>
-    <input id="q" placeholder="Tìm món (F1)" title="Gõ không dấu hoặc chữ cái đầu cũng được" value="${esc(q)}" autocomplete="off"><div class="mvs" id="mvs"></div><button id="mv">+ Mang về</button></div><div class="chips" id="chips"></div><div class="scroll" id="list"></div></section><section class="col phieu" id="phieu"></section>`;
+    <input id="q" placeholder="Tìm món (F1)" title="Gõ không dấu hoặc chữ cái đầu cũng được" value="${esc(q)}" autocomplete="off"><div class="mvs" id="mvs"></div><button id="mv">+ Mang về</button></div><div class="chips" id="chips"></div><div class="scroll" id="list"></div></section><section class="col phieu" id="phieu"></section><div id="dt"><button id="dtl">Bàn · Món</button><button id="dtp" class="pri">Đơn</button></div>`;
+  m.classList.toggle('xp', xemP);
+  $('#dtl').onclick = () => { xemP = false; m.classList.remove('xp'); };
+  $('#dtp').onclick = () => { xemP = true; m.classList.add('xp'); };
   $$('[data-v]', m).forEach(b => b.onclick = () => { view = b.dataset.v; q = ''; pBan(m); });
-  $('#mv').onclick = () => { cur = {order: null, table: null}; view = 'mon'; pBan(m); };
+  $('#mv').onclick = () => { cur = {order: null, table: null}; view = 'mon'; xemP = false; pBan(m); };
   const i = $('#q');
   i.oninput = () => { q = i.value; if (view !== 'mon') { view = 'mon'; pBan(m); const n = $('#q'); n.focus(); n.setSelectionRange(q.length, q.length); } else dList(); };
   i.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); if (e.repeat) return; const x = mon()[0]; if (x) { them(x); i.select(); } } };
@@ -402,7 +418,7 @@ function dList() {
     C.innerHTML = '';
     const the = (o, t) => `<button class="t ${o.length ? 'co' : ''} ${cur.table === t.id ? 'cur' : ''}" data-t="${t.id}"><b>${esc(t.name)}</b>${o.length ? `<span class="sm">${gio(o[0].opened)}${o.length > 1 ? ` · ${o.length} đơn` : ''}<br><b style="font-size:15px">${f(o.reduce((s, x) => s + x.total, 0))}</b></span>` : '<span class="sm mute">Trống</span>'}</button>`;
     L.innerHTML = `<h3>Mang về</h3><div class="grid mvg">${oMV().map(({n, o}) => `<button class="t ${o.length ? 'co' : ''} ${dangMV(n) ? 'cur' : ''}" data-mvo="${n}"><b>${n ? 'Mang về ' + n : esc(o[0].label)}</b><span class="sm ${o.length ? '' : 'mute'}">${o.length ? `${o.length > 1 ? o.length + ' đơn' : gio(o[0].opened)} · <b style="font-size:13px">${f(o.reduce((s, x) => s + x.total, 0))}</b>` : 'Trống'}</span></button>`).join('')}</div>` + (S.tables.length ? `<h3>Bàn</h3><div class="grid">${[...S.tables].sort((x, y) => vi(x.name, y.name)).map(t => the(S.orders.filter(o => o.table_id === t.id), t)).join('')}</div>` : '') || '<div class="trong">Chưa có bàn nào. Vào <b>Phòng bàn</b> ở thanh trên để thêm, hoặc bấm <b>+ Mang về</b>.</div>';
-    $$('[data-t]', L).forEach(b => b.onclick = () => { const id = +b.dataset.t, o = S.orders.find(x => x.table_id === id); cur = {table: id, order: o ? o.id : null}; if (!o) view = 'mon'; pBan($('#main')); });
+    $$('[data-t]', L).forEach(b => b.onclick = () => { const id = +b.dataset.t, o = S.orders.find(x => x.table_id === id); cur = {table: id, order: o ? o.id : null}; if (!o) view = 'mon'; xemP = !!o; pBan($('#main')); });
     $$('[data-mvo]', L).forEach(b => b.onclick = () => vaoMV(+b.dataset.mvo));
     return;
   }
@@ -591,6 +607,8 @@ function dPhieu() {
   $$('[data-ch]', P).forEach(r => r.onclick = e => { if (e.target.closest('.q button,.q input')) return; const g = tim(r.dataset.ch); g.length > 1 ? chonKieu(g) : suaDong(g[0]); });
   vuaO(); $('.mons', P).scrollTop = cuon;
   $('#bC').onclick = chuyen; $('#bT').onclick = tach; $('#bG').onclick = giam; if ($('#bS')) $('#bS').onclick = ship; $('#bB').onclick = bao; $('#bP').onclick = tam; $('#bTT').onclick = tra;
+  if (S.xa?.vai === 'nv') { $('#bG').remove(); $('#bTT').remove(); }
+  if ($('#dtp')) $('#dtp').textContent = o ? `Đơn · ${coc} món · ${f(o.total)}` : 'Đơn';
 }
 function sl(id, n) {
   const x = don().lines.find(l => l.id === id);
@@ -961,7 +979,7 @@ async function pCD(m) {
   <div class="card"><h2 style="margin-top:0;font-size:18px">Nối app quản lý quán</h2><p class="mute">Chốt ca xong thì gửi luôn phần Két tiền. Nhập địa chỉ hiện ở cửa sổ app quản lý trên laptop.</p><div style="display:flex;gap:8px"><input name="ql_url" value="${esc(s.ql_url)}" placeholder="192.168.1.20:8080" style="flex:1" aria-label="Địa chỉ app quản lý quán"><button type="button" id="qt">Kiểm tra</button></div>
     <h2 style="margin:22px 0 8px;font-size:18px">Mã PIN chủ quán</h2><p class="mute">${S.pin ? 'Đang bật.' : 'Chưa đặt, ai cũng làm được mọi việc.'} Khóa: hủy hóa đơn, báo cáo, thực đơn, cài đặt, giảm giá, hủy món đã báo bếp.</p><button type="button" id="pd">${S.pin ? 'Đổi mã PIN' : 'Đặt mã PIN'}</button>${S.pin ? ' <button type="button" id="px" class="bad">Tắt mã PIN</button>' : ''}</div></div>
   <div class="two"><div class="card" id="muc"><h2 style="margin-top:0;font-size:18px">Mức đường, mức đá</h2><p class="mute">Bấm để bật hoặc tắt từng mốc. Không chọn mốc nào khi gọi món nghĩa là bình thường.</p>${LOAI.map(([k, t]) => `<div data-loai="${k}" style="margin-bottom:16px"><div class="hc"><span>${t}</span><div class="chips tc" data-moc></div></div><div style="display:flex;gap:16px;align-items:center;flex-wrap:wrap;padding-left:74px"><label class="sm">Tự chọn sẵn <select data-md></select></label><label class="sm"><input type="checkbox" data-bb ${muc(k).bb ? 'checked' : ''}> Luôn hỏi khi gọi món</label></div></div>`).join('')}<span class="sm mute">Áp dụng cho nhóm</span><div class="chips" style="max-height:none;margin-top:6px">${cacNhom().filter(g => g !== 'Topping').map(g => `<label style="padding:4px 10px"><input type="checkbox" data-nh value="${esc(g)}" ${LOAI.some(([k]) => muc(k).grps.includes(g)) ? 'checked' : ''}> ${esc(g)}</label>`).join('')}</div></div>
-  <div><div class="card"><h2 style="margin-top:0;font-size:18px">Mã QR chuyển khoản</h2>${bat('qr_bat', 'Dùng mã QR, có sẵn số tiền và nội dung')}<label class="f"><span class="sm mute">Ngân hàng</span><select name="qr_bin" style="width:100%;margin-bottom:12px"><option value="">Chọn ngân hàng</option>${NGAN_HANG.map(b => `<option value="${b[0]}" ${b[0] === s.qr_bin ? 'selected' : ''}>${esc(b[1])}</option>`).join('')}</select></label>${o('qr_stk', 'Số tài khoản')}${o('qr_ten', 'Tên chủ tài khoản')}${o('qr_nd', 'Nội dung chuyển khoản (tự thêm tên bàn phía sau)')}${bat('qr_tt', 'Hiện trên màn hình thanh toán')}${bat('qr_tam', 'In trên phiếu tạm tính')}<button type="button" id="qx">Xem thử mã QR</button></div><div class="card"><h2 style="margin-top:0;font-size:18px">Thông báo về điện thoại</h2><p class="mute">Cài app <b>ntfy</b> trên điện thoại, bấm + rồi nhập đúng tên kênh dưới đây. Có thể dùng chung kênh với app quản lý quán. Máy bán hàng cần có Internet; mất mạng thì gửi bù khi có lại (trong 2 giờ).</p><div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px"><input name="bao_kenh" value="${esc(s.bao_kenh)}" placeholder="Tên kênh, ví dụ ancoffee-..." style="flex:1;min-width:180px" aria-label="Tên kênh ntfy"><button type="button" id="bkm">Tạo tên mới</button><button type="button" id="bth">Gửi thử</button></div>${bat('bao_vao', 'Khách vào (bàn trống được thêm món đầu tiên)')}${bat('bao_tt', 'Khách thanh toán')}${bat('bao_huy', 'Hủy món đã báo chế biến')}</div></div></div>
+  <div><div class="card"><h2 style="margin-top:0;font-size:18px">Mã QR chuyển khoản</h2>${bat('qr_bat', 'Dùng mã QR, có sẵn số tiền và nội dung')}<label class="f"><span class="sm mute">Ngân hàng</span><select name="qr_bin" style="width:100%;margin-bottom:12px"><option value="">Chọn ngân hàng</option>${NGAN_HANG.map(b => `<option value="${b[0]}" ${b[0] === s.qr_bin ? 'selected' : ''}>${esc(b[1])}</option>`).join('')}</select></label>${o('qr_stk', 'Số tài khoản')}${o('qr_ten', 'Tên chủ tài khoản')}${o('qr_nd', 'Nội dung chuyển khoản (tự thêm tên bàn phía sau)')}${bat('qr_tt', 'Hiện trên màn hình thanh toán')}${bat('qr_tam', 'In trên phiếu tạm tính')}<button type="button" id="qx">Xem thử mã QR</button></div><div class="card"><h2 style="margin-top:0;font-size:18px">Thông báo về điện thoại</h2><p class="mute">Cài app <b>ntfy</b> trên điện thoại, bấm + rồi nhập đúng tên kênh dưới đây. Có thể dùng chung kênh với app quản lý quán. Máy bán hàng cần có Internet; mất mạng thì gửi bù khi có lại (trong 2 giờ).</p><div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px"><input name="bao_kenh" value="${esc(s.bao_kenh)}" placeholder="Tên kênh, ví dụ ancoffee-..." style="flex:1;min-width:180px" aria-label="Tên kênh ntfy"><button type="button" id="bkm">Tạo tên mới</button><button type="button" id="bth">Gửi thử</button></div>${bat('bao_vao', 'Khách vào (bàn trống được thêm món đầu tiên)')}${bat('bao_tt', 'Khách thanh toán')}${bat('bao_huy', 'Hủy món đã báo chế biến')}</div><div class="card"><h2 style="margin-top:0;font-size:18px">Điện thoại vào POS</h2><p class="mute">Chủ quán đăng nhập bằng mã PIN chủ quán (làm được mọi việc). Nhân viên đăng nhập bằng tên + PIN chấm công, chỉ order và báo chế biến, không thu tiền. Phiếu in từ điện thoại do máy quầy in ra, nên máy quầy phải đang mở POS.</p>${bat('xa_bat', 'Cho điện thoại, máy tính bảng vào POS')}${S.xa_loi ? `<p class="bad">${esc(S.xa_loi)}</p>` : S.xa_dc?.length ? `<p>Trên điện thoại mở: ${S.xa_dc.map(u => `<b>${esc(u)}</b>`).join(' hoặc ')}</p>` : ''}</div></div></div>
   <p><label><input type="checkbox" id="tumo" ${S.autostart ? 'checked' : ''}> Tự mở phần mềm khi bật máy</label></p>
   <button class="pri">Lưu cài đặt</button> <button type="button" id="sl">Sao lưu dữ liệu ngay</button>${S.update ? ' <button type="button" id="cn">Cập nhật phần mềm</button>' : ''}<p class="mute sm">Phiên bản ${esc(S.version)}</p></form>`;
   const so0 = t => /^\d/.test(t) ? parseInt(t) : -1, dsMoc = {};
@@ -1015,13 +1033,38 @@ async function pCD(m) {
 /* ---------- Khung ---------- */
 const TRANG = {ban: ['Bán hàng', pBan], bep: ['Chế biến', pBep], 'hoa-don': ['Hóa đơn', pHD], ca: ['Ca & két', pCaKet], 'bao-cao': ['Báo cáo', pBC], 'thuc-don': ['Thực đơn', pTD], 'phong-ban': ['Phòng bàn', pPB], 'cai-dat': ['Cài đặt', pCD]};
 const trang = () => { const k = location.hash.slice(2); return TRANG[k] ? k : 'ban'; };
-function dNav() { $('#nav').innerHTML = `<b>An Coffee</b>${Object.entries(TRANG).map(([k, t]) => `<a href="#/${k}" class="${k === trang() ? 'on' : ''}">${t[0]}</a>`).join('')}<span class="sp"></span>${S.shift && S.settings.ql_url ? `<button class="ca" id="dn" title="Đổi người đứng quầy" style="border:0;color:inherit;min-height:36px">Ca: ${esc(S.shift.dang || S.shift.who)} ⇄</button>` : `<span class="ca">${S.shift ? 'Ca: ' + esc(S.shift.dang || S.shift.who) : 'Chưa mở ca'}</span>`}${S.pin && S.mo ? '<button id="kl" style="min-height:34px;padding:4px 12px;margin-left:8px;color:var(--do)">Khóa lại</button>' : ''}`; if ($('#kl')) $('#kl').onclick = () => { khoaLai(); route(); }; if ($('#dn')) $('#dn').onclick = () => { if (!$('dialog')) chonNV(0); }; }
+function dNav() {
+  if (XA_MAY) { $('#nav').innerHTML = `<b>An Coffee</b>${Object.entries(TRANG).filter(([k]) => S.xa?.vai === 'chu' || ['ban', 'bep'].includes(k)).map(([k, t]) => `<a href="#/${k}" class="${k === trang() ? 'on' : ''}">${t[0]}</a>`).join('')}<span class="sp"></span><span class="ca">${esc(S.xa?.ten || '')}</span><button id="xr" style="min-height:34px;padding:4px 12px;margin-left:8px;color:var(--do)">Thoát</button>`;
+    $('#xr').onclick = () => run(async () => { await goiApi('xa_ra').catch(() => {}); xaTok = ''; localStorage.removeItem('pos_xa'); dangNhap(); }); return; }
+  $('#nav').innerHTML = `<b>An Coffee</b>${Object.entries(TRANG).map(([k, t]) => `<a href="#/${k}" class="${k === trang() ? 'on' : ''}">${t[0]}</a>`).join('')}<span class="sp"></span>${S.shift && S.settings.ql_url ? `<button class="ca" id="dn" title="Đổi người đứng quầy" style="border:0;color:inherit;min-height:36px">Ca: ${esc(S.shift.dang || S.shift.who)} ⇄</button>` : `<span class="ca">${S.shift ? 'Ca: ' + esc(S.shift.dang || S.shift.who) : 'Chưa mở ca'}</span>`}${S.pin && S.mo ? '<button id="kl" style="min-height:34px;padding:4px 12px;margin-left:8px;color:var(--do)">Khóa lại</button>' : ''}`; if ($('#kl')) $('#kl').onclick = () => { khoaLai(); route(); }; if ($('#dn')) $('#dn').onclick = () => { if (!$('dialog')) chonNV(0); }; }
 const moKhoa = async () => { if (await hoiPin()) route(); };
+async function dangNhap() {
+  $('#nav').innerHTML = '<b>An Coffee</b>'; const m = $('#main'); m.className = ''; m.innerHTML = '<div class="card dnx"><p class="mute">Đang tải…</p></div>';
+  let ds = [], sel = null;
+  try { const j = await goiApi('nv_ds'); if (j.ok) ds = j.res.ds.filter(x => x.pin); } catch (e) { return; }
+  m.innerHTML = `<form class="card dnx"><h2 style="margin-top:0">Đăng nhập</h2><p class="mute">Chạm vào tên của bạn rồi nhập mã PIN chấm công. Chủ quán dùng mã PIN chủ quán.</p>
+    <div class="chips" style="max-height:none;margin-bottom:14px"><button type="button" data-dn="chu">Chủ quán</button>${ds.map(x => `<button type="button" data-dn="${x.id}">${esc(x.name)}</button>`).join('')}</div>
+    <input id="dp" type="password" inputmode="numeric" autocomplete="off" placeholder="Mã PIN" aria-label="Mã PIN"><button class="pri" style="width:100%;min-height:54px;margin-top:12px;font-size:18px">Đăng nhập</button></form>`;
+  $$('[data-dn]', m).forEach(b => b.onclick = () => { sel = b.dataset.dn; $$('[data-dn]', m).forEach(x => x.classList.toggle('on2', x === b)); $('#dp').focus(); });
+  $('form', m).onsubmit = e => { e.preventDefault(); run(async () => {
+    if (!sel) return toast('Hãy chạm vào tên của bạn', 1);
+    const j = await goiApi('xa_vao', sel === 'chu' ? {chu: true, pin: $('#dp').value} : {id: +sel, pin: $('#dp').value});
+    if (!j.ok) { $('#dp').value = ''; return toast(j.error, 1); }
+    xaTok = j.res.xa; localStorage.pos_xa = xaTok; location.hash = '#/ban'; route();
+  }); };
+}
 const CAN_PIN = ['bao-cao', 'phong-ban', 'cai-dat'];
-async function route() { try { if (khN !== iso()) { khN = iso(); kh = {from: khN, to: khN}; } if (['ban', 'bep'].includes(trang())) khoaLai(); await api('state'); const m = $('#main'); m.className = ''; m.scrollTop = 0; dNav();
+async function route() { if (XA_MAY && !xaTok) return dangNhap(); try { if (khN !== iso()) { khN = iso(); kh = {from: khN, to: khN}; } if (['ban', 'bep'].includes(trang())) khoaLai(); await api('state'); const m = $('#main'); m.className = ''; m.scrollTop = 0; dNav();
   if (!S.mo && CAN_PIN.includes(trang())) { m.innerHTML = `<div class="card trong"><h2>${TRANG[trang()][0]}</h2><p>Mục này cần mã PIN chủ quán.</p><button id="mk" class="pri">Nhập mã PIN</button></div>`; $('#mk').onclick = moKhoa; return; }
   await TRANG[trang()][1](m); } catch (e) { console.error(e); } }
 window.onhashchange = route;
+const moiVe = doi => { if (!S || doi === doiCu || trang() !== 'ban' || busy || $('dialog') || (['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement?.tagName) && document.activeElement.id !== 'q')) return; // ô tìm món không bị vẽ lại
+  api('state').then(() => { if (trang() !== 'ban') return; if (cur.order && !don()) cur.order = null; ve(); }).catch(() => {}); };
+setInterval(() => {
+  if (!S) return;
+  if (XA_MAY) { if (xaTok && trang() === 'ban') goiApi('doi').then(j => j.ok && moiVe(j.res)).catch(() => {}); return; }
+  goiApi('in_lay').then(j => { if (!j.ok) return; for (const v of j.res.viec) { if (v.pages?.length) print(v.pages); if (v.tem) inTem(v.tem); } moiVe(j.res.doi); }).catch(() => {});
+}, 3000);
 setInterval(() => { if (trang() === 'bep' && !busy && !$('dialog')) api('state').then(() => trang() === 'bep' && pBep($('#main'))).catch(() => {}); }, 5000);
 document.addEventListener('keydown', e => {
   if (trang() !== 'ban' || !['F1', 'F3', 'F4', 'F9'].includes(e.key) || e.altKey || e.ctrlKey) return;
