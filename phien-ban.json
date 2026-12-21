@@ -1,10 +1,10 @@
 {
- "version": "1.4.0",
- "note": "Dùng POS trên điện thoại: chủ quán (PIN chủ quán) và nhân viên (PIN chấm công, chỉ order); in từ điện thoại do máy quầy in; tự cập nhật đơn giữa các máy; vào từ xa qua laptop có Tailscale",
+ "version": "1.4.1",
+ "note": "Bỏ thanh toán bằng thẻ: chỉ còn tiền mặt, chuyển khoản hoặc kết hợp cả hai",
  "files": {
-  "server.py": "9089e167b5a54a59f79d98eba051ef28374e6f2475cf3a36167df0f8540fb229",
-  "index.html": "0cbbe7095c7084edf51295fae8c0f72415848251eeed09241b7ed6bb56842110",
-  "HUONG_DAN.md": "2b2c7d3a63adf65ccd94648b82065a0eaa1c7e8f90dbfcf30356e3c337eae7e5",
+  "server.py": "c0882225673b276aa67bcc22370abb3896a14a5e51deb79fc10c58332fafe4f4",
+  "index.html": "535cf8234ae0dc765da7fbb7e2e679c4a94bf9aa709e51c655a2a530c9883e66",
+  "HUONG_DAN.md": "a4e9e8002c98bf52988eb5eaf90b2630273ce9cef52187026b1cc224c4ecefe5",
   "chung-chi.pem": "09779d43b12d2d09cc5ccb8469580a2408693926d81ddab456bf9b9849930688"
  }
 }

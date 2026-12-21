@@ -34,7 +34,7 @@ HOST = '127.0.0.1'  # chỉ chính máy này mở được
 XA_PORT = int(os.environ.get('POS_XA_PORT') or 8099)  # cổng cho điện thoại, máy khác trong mạng quán (bật trong Cài đặt, phải đăng nhập)
 PORT = int(os.environ.get('POS_PORT') or 8090)
 LOCK = threading.Lock()
-VERSION = '1.4.0'
+VERSION = '1.4.1'
 KHO = 'HongDuck2502/An-coffee-pos'  # kho GitHub chứa bản cập nhật, dạng 'tài-khoản/tên-kho'. Trống thì ẩn phần cập nhật
 NGUON = os.environ.get('POS_NGUON') or (KHO and 'https://raw.githubusercontent.com/%s/main/' % KHO)
 TEP = ('server.py', 'index.html', 'HUONG_DAN.md', 'chung-chi.pem')  # chỉ những tệp này được thay khi cập nhật
@@ -686,6 +686,8 @@ def tach_tra(c, o, qty):
 
 
 def a_pay(c, d):
+    if money(d.get('card')):
+        raise E('Quán không nhận thanh toán bằng thẻ')
     o, s = full(c, get_order(c, d.get('order_id'))), open_shift(c)
     if not s:
         raise E('Chưa mở ca. Vào mục Ca & két để mở ca trước khi thu tiền.')
@@ -699,7 +701,7 @@ def a_pay(c, d):
     bank, card = money(d.get('bank')), money(d.get('card'))
     cash = o['total'] - bank - card
     if cash < 0:
-        raise E('Chuyển khoản và thẻ lớn hơn số phải thu')
+        raise E('Tiền chuyển khoản lớn hơn số phải thu')
     given = money(d.get('given')) or cash
     if given < cash:
         raise E('Tiền khách đưa chưa đủ')

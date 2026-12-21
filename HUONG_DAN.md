@@ -57,7 +57,7 @@ Có sẵn 8 ô mang về, *MV 1* đến *MV 8*. Bấm thẳng vào ô, hoặc b�
 - Hóa đơn cho khách ghi mỗi topping có tiền thành một dòng riêng. Cấp độ, mức đường, đá và ghi chú chỉ có trên phiếu chế biến và tem.
 - **Chuyển/Gộp**, **Tách đơn**, **Giảm giá** nằm dưới đơn. Khách ngồi bàn đổi ý mang về: *Chuyển/Gộp → Chuyển thành Mang về*.
 - Hủy món đã báo chế biến phải ghi lý do, phần mềm in phiếu hủy và đưa vào báo cáo. Đã nối app quản lý quán thì nhân viên hủy được ngay, không cần mã PIN chủ quán: món hủy tự gửi về app quản lý, điện thoại chủ quán nhận thông báo, chủ quán xem ở trang *Két tiền* và bấm *Đồng ý* hoặc *Không đồng ý*. Laptop đang tắt thì gửi sau khi bật lại (trong 7 ngày). Chủ quán có mặt thì nhập mã PIN để hủy, khi đó không gửi duyệt.
-- Thanh toán được bằng tiền mặt, chuyển khoản, thẻ, hoặc kết hợp.
+- Thanh toán bằng tiền mặt, chuyển khoản, hoặc kết hợp cả hai.
 
 ## Đơn ship
 
