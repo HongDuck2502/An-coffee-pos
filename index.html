@@ -250,7 +250,9 @@ async function chepAnhBill(o, qr) {
     if (!XA_MAY && window.isSecureContext && navigator.clipboard?.write && window.ClipboardItem) {
       try { const b = await new Promise(x => c.toBlob(x, 'image/png')); await navigator.clipboard.write([new ClipboardItem({'image/png': b})]); return toast(`Đã chép ảnh ${o.code}: mở Zalo bấm Ctrl+V để gửi`); } catch (e) { /* không chép được thì hiện ảnh */ }
     }
-    modal('Ảnh hóa đơn ' + (o.code || ''), `<p class="b" style="margin-top:0">${XA_MAY ? 'Chạm giữ vào ảnh → Sao chép, rồi dán vào Zalo.' : 'Bấm chuột phải vào ảnh → Sao chép hình ảnh, rồi dán vào Zalo.'}</p><img src="${c.toDataURL('image/png')}" alt="Hóa đơn ${esc(o.code)}" style="display:block;width:100%;border:1px solid var(--vien);border-radius:8px">`, []);
+    const u = URL.createObjectURL(await new Promise(x => c.toBlob(x, 'image/png'))); // không dùng data: vì điện thoại có thể chép cả chuỗi dài đó thành chữ, dán vào Zalo bị đơ
+    const d = modal('Ảnh hóa đơn ' + (o.code || ''), `<p class="b" style="margin-top:0">${XA_MAY ? 'Chạm giữ vào ảnh → Sao chép, rồi dán vào Zalo.' : 'Bấm chuột phải vào ảnh → Sao chép hình ảnh, rồi dán vào Zalo.'}</p><img src="${u}" alt="Hóa đơn ${esc(o.code)}" style="display:block;width:100%;border:1px solid var(--vien);border-radius:8px">`, []);
+    d.addEventListener('close', () => URL.revokeObjectURL(u));
   } catch (e) { console.error(e); toast('Không tạo được ảnh hóa đơn', 1); }
 }
 // Ảnh thành từng dòng 1 bit/điểm, 1 là đen
