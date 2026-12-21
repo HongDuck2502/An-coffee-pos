@@ -33,7 +33,7 @@ ANH = os.path.join(DATA, 'anh')  # ảnh món, tên tệp lưu ở items.photo
 HOST = '127.0.0.1'  # chỉ chính máy này mở được
 PORT = int(os.environ.get('POS_PORT') or 8090)
 LOCK = threading.Lock()
-VERSION = '1.3.3'
+VERSION = '1.3.4'
 KHO = 'HongDuck2502/An-coffee-pos'  # kho GitHub chứa bản cập nhật, dạng 'tài-khoản/tên-kho'. Trống thì ẩn phần cập nhật
 NGUON = os.environ.get('POS_NGUON') or (KHO and 'https://raw.githubusercontent.com/%s/main/' % KHO)
 TEP = ('server.py', 'index.html', 'HUONG_DAN.md', 'chung-chi.pem')  # chỉ những tệp này được thay khi cập nhật
@@ -70,6 +70,8 @@ create index if not exists ix_lines on lines(order_id);
 create table if not exists cancels(
   id integer primary key autoincrement, order_id integer, label text, name text, qty integer, amount integer,
   reason text, ts text, day text);
+create table if not exists tb(
+  id integer primary key autoincrement, ts text, tieu_de text, noi_dung text, muc integer default 3, gui text default '');
 create table if not exists shifts(
   id integer primary key autoincrement, who text, opened text, day text, start integer default 0,
   closed text, counted integer, note text default '', summary text);
@@ -89,7 +91,7 @@ DEFAULTS = {'shop': 'An Coffee & Food', 'address': '', 'phone': '', 'footer': 'A
             'prn_bill': '', 'prn_pc': '', 'prn_bep': '', 'prn_k3': '', 'prn_k4': '',
             'prn_tem': '', 'tem_w': '50', 'tem_h': '30',  # tem dán cốc, mm. prn_tem trống: tự tìm MAYTEM, '-': không in
             'so_mv': '8',  # số ô mang về hiện sẵn
-            'bao_huy': '0', 'bao_kenh': '',  # báo hủy món về điện thoại qua app ntfy
+            'bao_huy': '0', 'bao_kenh': '', 'bao_vao': '0', 'bao_tt': '0',  # báo về điện thoại qua app ntfy: hủy món, khách vào, thanh toán
             # Mã QR chuyển khoản theo chuẩn VietQR
             'qr_bat': '0', 'qr_bin': '', 'qr_stk': '', 'qr_ten': '', 'qr_nd': 'An Coffee', 'qr_tt': '1', 'qr_tam': '1',
             'ql_url': ''}  # địa chỉ app quản lý quán, ví dụ http://192.168.1.20:8080
@@ -394,6 +396,8 @@ def a_line_add(c, d):
         get_order(c, oid)
     else:
         oid = new_order(c, d.get('table_id') or None, mv)
+        them_bao(c, 'vao', 'Khách vào · ' + one(c, 'select label from orders where id=?', (oid,))['label'],
+                 'Lúc %s, món đầu: %s x%d' % (now()[11:16], (it['name'] + ' ' + sizes[n]['n']).strip(), qty))
     ex = one(c, 'select * from lines where order_id=? and item_id=? and size=? and tops=? and note=? and price=? and them=?',
              (oid, it['id'], sizes[n]['n'], tops, note, price, ''))
     if ex:
@@ -507,6 +511,10 @@ def a_line_set(c, d):
                    (s['dang'] or s['who']) if s else ''))
         if bao:
             CO_BAO.set()
+        them_bao(c, 'huy', 'Hủy món · ' + o['label'],
+                 '%s x%d (%s đ)\nLý do: %s\n%slúc %s%s' % ((x['name'] + ' ' + x['size']).strip(), n, '{:,}'.format(n * x['price']), reason,
+                                               ('Người hủy: %s, ' % (s['dang'] or s['who'])) if s else '', now()[11:16],
+                                               ' · chờ bạn duyệt trên app quản lý' if bao else ''), 4)
         if x['khu']:
             ticket = {'label': o['label'], 'cancel': reason, 'ts': now(),
                       'lines': [dict(x, qty=n, tops=json.loads(x['tops']))]}
@@ -677,6 +685,9 @@ def a_pay(c, d):
               'cash=?, bank=?, card=?, given=?, thu_ngan=? where id=?',
               (seq, 'HD%06d' % seq, now(), s['day'], s['id'], o['gross'], o['discount'], o['total'],
                cash, bank, card, given, s['dang'] or s['who'], o['id']))
+    cach = ', '.join('%s %s' % (t, '{:,}'.format(v)) for t, v in (('Tiền mặt', cash), ('Chuyển khoản', bank), ('Thẻ', card)) if v)
+    them_bao(c, 'tt', 'Thanh toán · %s · %s đ' % (o['label'], '{:,}'.format(o['total'])),
+             '%s lúc %s\n%s\nThu ngân: %s' % ('HD%06d' % seq, now()[11:16], cach or '0 đ', s['dang'] or s['who']))
     return {'bill': full(c, get_order(c, o['id'], None)), 'ticket': ticket, 'con': con}  # con: đơn còn lại ở bàn
 
 
@@ -1310,8 +1321,8 @@ def ctx_ssl():
     return ctx
 
 
-def gui_bao(k, tieu_de, noi_dung):
-    b = json.dumps({'topic': k, 'title': tieu_de, 'message': noi_dung, 'priority': 4}).encode()
+def gui_bao(k, tieu_de, noi_dung, muc=4):
+    b = json.dumps({'topic': k, 'title': tieu_de, 'message': noi_dung, 'priority': muc}).encode()
     rq = urllib.request.Request(NTFY, b, {'Content-Type': 'application/json', 'User-Agent': 'pos'})
     with urllib.request.urlopen(rq, timeout=10, context=ctx_ssl() if NTFY.startswith('https') else None) as r:
         r.read()
@@ -1319,9 +1330,34 @@ def gui_bao(k, tieu_de, noi_dung):
 
 def bao_thu(d):
     try:
-        gui_bao(kenh(d.get('kenh')), 'Báo thử từ máy bán hàng', 'Điện thoại đã nhận được. Khi có món bị hủy, tin sẽ ghi món, bàn, giờ hủy và lý do.')
+        gui_bao(kenh(d.get('kenh')), 'Báo thử từ máy bán hàng', 'Điện thoại đã nhận được. Máy bán hàng sẽ báo về đây khi khách vào, khách thanh toán và khi hủy món (tùy mục bạn bật).')
     except (OSError, ValueError):
         raise E('Chưa gửi được. Kiểm tra máy này có Internet không rồi thử lại.')
+
+
+def them_bao(c, loai, tieu_de, noi_dung, muc=3):
+    """Xếp thông báo vào hàng chờ, gửi ở luồng nền nên không làm chậm thao tác. Lỗi thao tác thì cả thông báo cũng bị bỏ."""
+    if setting(c, 'bao_' + loai) == '1' and setting(c, 'bao_kenh'):
+        c.execute('insert into tb(ts,tieu_de,noi_dung,muc) values(?,?,?,?)', (now(), tieu_de, noi_dung, muc))
+        CO_BAO.set()
+
+
+def gui_tb():
+    """Gửi thông báo đang chờ về điện thoại. Mất mạng thì để lại; quá 2 giờ thì bỏ vì không còn ích."""
+    with LOCK:
+        c = connect()
+        with c:
+            c.execute("update tb set gui='bo' where gui='' and ts<?", ((datetime.datetime.now() - datetime.timedelta(hours=2)).strftime('%Y-%m-%d %H:%M:%S'),))
+            c.execute("delete from tb where gui<>'' and ts<?", ((datetime.datetime.now() - datetime.timedelta(days=7)).strftime('%Y-%m-%d %H:%M:%S'),))
+        k, L = setting(c, 'bao_kenh'), rows(c, "select * from tb where gui='' order by id limit 30")
+        c.close()
+    for x in L if k else []:
+        gui_bao(k, x['tieu_de'], x['noi_dung'], x['muc'])  # lỗi mạng thì dừng, lần sau gửi tiếp từ tin này
+        with LOCK:
+            c = connect()
+            with c:
+                c.execute('update tb set gui=? where id=?', (now(), x['id']))
+            c.close()
 
 
 def bao_huy():
@@ -1353,6 +1389,11 @@ def bao_nen():
                     auto_backup()
             except Exception as e:  # noqa
                 print('Không sao lưu tự động được:', e, flush=True)
+        try:
+            gui_tb()
+        except Exception as e:  # noqa
+            if not isinstance(e, OSError):
+                print('Chưa gửi được thông báo về điện thoại, sẽ gửi lại:', e, flush=True)
         try:
             bao_huy()
         except MatNoi:  # laptop tắt: chờ lần sau, không in lỗi mỗi phút
@@ -1543,8 +1584,8 @@ def a_settings(c, d):
         d['qr_stk'] = re.sub(r'[\s.-]', '', text(d, 'qr_stk'))
     if d.get('qr_bat') == '1' and not (re.match(r'^\d{6}$', text(d, 'qr_bin')) and re.match(r'^[A-Za-z0-9]{4,19}$', d.get('qr_stk') or '')):
         raise E('Mã QR chuyển khoản: hãy chọn ngân hàng và nhập đúng số tài khoản')
-    if d.get('bao_huy') == '1' or d.get('bao_kenh'):
-        kenh(d.get('bao_kenh'))
+    if any(d.get(k) == '1' for k in ('bao_huy', 'bao_vao', 'bao_tt')) or d.get('bao_kenh'):
+        d['bao_kenh'] = kenh(d.get('bao_kenh'))
     if 'le_bep' in d and not 0 <= money(d['le_bep'], 'Khoảng trống đầu phiếu') <= 50:
         raise E('Khoảng trống đầu phiếu chế biến từ 0 đến 50 mm')
     for k in ('tem_w', 'tem_h'):

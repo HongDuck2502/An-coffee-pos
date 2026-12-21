@@ -69,6 +69,18 @@ Bật, tắt hoặc thêm mốc ở **Cài đặt → Mức đường, mức đ�
 
 Vào **Cài đặt → Mã QR chuyển khoản**: chọn ngân hàng, nhập số tài khoản, bấm *Xem thử mã QR* rồi dùng app ngân hàng quét thử. Đúng tên chủ tài khoản thì tick *Dùng mã QR* và *Lưu cài đặt*. Mã có sẵn số tiền và tên bàn, hiện lúc thanh toán chuyển khoản và in trên phiếu tạm tính. Phần mềm không tự biết tiền đã về, thu ngân phải xem tài khoản trước khi bấm *Hoàn tất*.
 
+Khách muốn quét mã trên giấy thì lúc thanh toán chọn *Chuyển khoản* (hoặc *Kết hợp*), tick **In kèm mã QR** cạnh *In hóa đơn*: hóa đơn in ra có mã QR đúng số tiền chuyển khoản. Máy nhớ lựa chọn này cho lần sau.
+
+## Thông báo về điện thoại
+
+Máy bán hàng báo về điện thoại của bạn khi **khách vào** (bàn trống được thêm món đầu tiên), khi **khách thanh toán** (bàn, số tiền, cách trả, thu ngân) và khi **hủy món** đã báo chế biến (món, tiền, lý do, người hủy).
+
+1. Cài app **ntfy** trên điện thoại (App Store hoặc CH Play).
+2. Ở máy bán hàng vào **Cài đặt → Thông báo về điện thoại**: bấm *Tạo tên mới* (hoặc nhập tên kênh đang dùng cho app quản lý quán để mọi tin về một chỗ), tick các mục muốn báo rồi *Lưu cài đặt*.
+3. Trên điện thoại mở ntfy, bấm **+**, nhập đúng tên kênh đó. Quay lại máy bán hàng bấm *Gửi thử*.
+
+Ai biết tên kênh cũng đọc được tin, nên đừng đặt tên dễ đoán và đừng chia sẻ. Máy bán hàng cần Internet; mất mạng thì vẫn bán bình thường, tin sẽ gửi bù khi có mạng lại (tin cũ quá 2 giờ thì bỏ). Hủy món vẫn gửi sang app quản lý để bạn duyệt như trước.
+
 ## Nhân viên mở ca
 
 Đã nối app quản lý quán (xem *Cách nối* bên dưới) thì nhân viên mở ca bằng tên và **mã PIN chấm công** của mình: *Ca & két → Mở ca*, chạm vào tên, nhập PIN, nhập tiền trong két. Danh sách nhân viên và PIN lấy từ app quản lý, không phải nhập lại ở đây. Ai chưa có PIN thì đặt ở app quản lý.
