@@ -23,7 +23,7 @@ Bấm đúp **Chay.bat**. Trình duyệt tự mở http://localhost:8090. Giữ 
 1. **Phòng bàn** → *Thêm nhiều bàn*: ví dụ bàn 1 đến 35.
 2. **Thực đơn** → *Nhập từ Excel*: ở phần mềm cũ, xuất danh sách hàng hóa ra file. Mở file, bôi đen cả bảng kèm dòng tiêu đề, Ctrl+C rồi dán vào. Chọn nhóm nào báo về Pha chế, nhóm nào về Bếp.
 3. **Cài đặt**: địa chỉ, điện thoại, khổ giấy 80 hoặc 58 mm, thông tin chuyển khoản.
-4. **Ca & két** → *Mở ca*: nhập tiền có sẵn trong két.
+4. **Ca & két** → *Mở ca*: đếm tiền có sẵn trong két, nhập số tờ từng loại (bấm + − hoặc gõ số), phần mềm tự cộng.
 
 ## Sửa thực đơn và ảnh món
 
@@ -56,7 +56,7 @@ Có sẵn 8 ô mang về, *MV 1* đến *MV 8*. Bấm thẳng vào ô, hoặc b�
 - **Khách gọi thêm topping**: chạm vào món trong đơn. Món nhiều phần thì chọn áp dụng cho mấy phần. Món chưa báo chế biến còn đổi được cỡ, đường, đá, ghi chú. Món đã báo thì thêm được topping và đổi mức đường, đá. Phần mềm in phiếu *THÊM TOPPING* cho nơi làm, đơn mang về có thêm tem *GỌI THÊM* chỉ ghi phần thêm để dán chồng lên tem cũ.
 - Hóa đơn cho khách ghi mỗi topping có tiền thành một dòng riêng. Cấp độ, mức đường, đá và ghi chú chỉ có trên phiếu chế biến và tem.
 - **Chuyển/Gộp**, **Tách đơn**, **Giảm giá** nằm dưới đơn. Khách ngồi bàn đổi ý mang về: *Chuyển/Gộp → Chuyển thành Mang về*.
-- Hủy món đã báo chế biến phải ghi lý do, phần mềm in phiếu hủy và đưa vào báo cáo.
+- Hủy món đã báo chế biến phải ghi lý do, phần mềm in phiếu hủy và đưa vào báo cáo. Đã nối app quản lý quán thì nhân viên hủy được ngay, không cần mã PIN chủ quán: món hủy tự gửi về app quản lý, điện thoại chủ quán nhận thông báo, chủ quán xem ở trang *Két tiền* và bấm *Đồng ý* hoặc *Không đồng ý*. Laptop đang tắt thì gửi sau khi bật lại (trong 7 ngày). Chủ quán có mặt thì nhập mã PIN để hủy, khi đó không gửi duyệt.
 - Thanh toán được bằng tiền mặt, chuyển khoản, thẻ, hoặc kết hợp.
 
 ## Mức đường, mức đá
@@ -83,7 +83,7 @@ Chưa nối app quản lý thì mở ca như trước, gõ tên người thu ng�
 
 ## Cuối ca
 
-**Ca & két** → *Chốt ca*: đếm tiền trong két rồi nhập vào. Phiếu chốt ca có đủ số để điền phần Két tiền bên phần mềm quản lý quán. Hóa đơn chỉ hủy được khi ca của nó chưa chốt.
+**Ca & két** → *Chốt ca*: đếm tiền trong két, nhập số tờ từng loại 500.000, 200.000… đến 1.000, tiền xu hoặc số lẻ ghi vào ô *Tiền lẻ*. Phần mềm tự cộng tổng. Phiếu chốt ca có đủ số để điền phần Két tiền bên phần mềm quản lý quán. Hóa đơn chỉ hủy được khi ca của nó chưa chốt.
 
 Đã nối app quản lý quán thì sau khi chốt ca sẽ hiện bảng *Gửi báo cáo két*: chọn tên, nhập mã PIN chấm công, tiền để lại két rồi bấm *Gửi*. Laptop đang tắt thì gửi sau ở trang **Ca & két**, trong vòng 2 ngày.
 
@@ -91,7 +91,7 @@ Chưa nối app quản lý thì mở ca như trước, gõ tên người thu ng�
 
 ## Mã PIN chủ quán
 
-Đặt ở **Cài đặt**. Có mã PIN thì các việc này mới làm được: hủy hóa đơn, xem báo cáo và hóa đơn ca cũ, sửa thực đơn, bàn, cài đặt, giảm giá, hủy món đã báo chế biến. Bán hàng, thu tiền, chốt ca và báo hết món không cần mã.
+Đặt ở **Cài đặt**. Có mã PIN thì các việc này mới làm được: hủy hóa đơn, xem báo cáo và hóa đơn ca cũ, sửa thực đơn, bàn, cài đặt, giảm giá, hủy món đã báo chế biến (khi chưa nối app quản lý quán). Bán hàng, thu tiền, chốt ca và báo hết món không cần mã.
 
 Ở màn bán hàng, mỗi lần nhập mã chỉ làm được một việc. Ở các trang khác, phần mềm khóa lại khi bấm *Khóa lại*, khi về trang Bán hàng, hoặc sau 10 phút không dùng.
 
@@ -102,6 +102,7 @@ Vào **Cài đặt → In ấn**. Chọn máy in cho hóa đơn và cho từng k
 - **Máy in đã cài trong Windows** (USB hoặc LAN): chọn theo tên trong danh sách.
 - **Máy in LAN chưa cài**: chọn *Máy in LAN, nhập IP…*. Máy tính và máy in phải chung mạng. Xem IP bằng cách tắt máy in, giữ nút FEED rồi bật lại, máy sẽ in ra tờ thông số. Nên đặt IP cố định.
 - Khu chế biến để trống thì in chung máy in hóa đơn.
+- Phiếu chế biến chừa trống 20 mm ở đầu để kẹp vào thanh giữ bill mà không che số bàn. Thanh kẹp sâu hơn hoặc nông hơn thì đổi số mm ở *Cài đặt → In ấn → Chừa trống đầu phiếu chế biến*.
 - In bị tràn hoặc thiếu mép phải: đổi khổ giấy sang *80 mm, máy 180 dpi* hoặc *58 mm*.
 
 **Tem dán cốc qua mạng LAN:** máy in tem cắm dây mạng thì vào *Cài đặt → Tem dán cốc*, chọn *Máy in tem LAN, nhập IP…*, gõ IP máy in tem (ví dụ 192.168.1.200), bấm *In thử* rồi *Lưu cài đặt*. Không cần cài driver. Cỡ giấy lấy theo ô *Cỡ tem*.

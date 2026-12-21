@@ -33,7 +33,7 @@ ANH = os.path.join(DATA, 'anh')  # ảnh món, tên tệp lưu ở items.photo
 HOST = '127.0.0.1'  # chỉ chính máy này mở được
 PORT = int(os.environ.get('POS_PORT') or 8090)
 LOCK = threading.Lock()
-VERSION = '1.3.1'
+VERSION = '1.3.2'
 KHO = 'HongDuck2502/An-coffee-pos'  # kho GitHub chứa bản cập nhật, dạng 'tài-khoản/tên-kho'. Trống thì ẩn phần cập nhật
 NGUON = os.environ.get('POS_NGUON') or (KHO and 'https://raw.githubusercontent.com/%s/main/' % KHO)
 TEP = ('server.py', 'index.html', 'HUONG_DAN.md', 'chung-chi.pem')  # chỉ những tệp này được thay khi cập nhật
@@ -82,7 +82,8 @@ create table if not exists opts(
 
 DEFAULTS = {'shop': 'An Coffee & Food', 'address': '', 'phone': '', 'footer': 'An xin cảm ơn quý khách!',
             'paper': '80', 'bank_info': '', 'kitchen_print': '1',
-            'paper_bep': '80', 'allow_tam': '1', 'send_on_pay': '1', 'anh_ban': '1',
+            'paper_bep': '80', 'le_bep': '20', 'allow_tam': '1',  # le_bep: mm để trống đầu phiếu chế biến cho thanh giữ bill kẹp
+            'send_on_pay': '1', 'anh_ban': '1',
             'ten_pc': 'Pha chế', 'ten_bep': 'Bếp', 'ten_k3': '', 'ten_k4': '',
             # Máy in: tên máy in Windows hoặc IP máy in LAN, trống là hiện hộp thoại in
             'prn_bill': '', 'prn_pc': '', 'prn_bep': '', 'prn_k3': '', 'prn_k4': '',
@@ -495,7 +496,8 @@ def a_line_set(c, d):
         if not reason:
             raise E('Món đã báo chế biến, cần ghi lý do hủy')
         n = x['sent'] - qty
-        bao = setting(c, 'bao_huy') == '1' and setting(c, 'bao_kenh')
+        # Nhân viên hủy (không nhập mã PIN chủ quán) thì gửi sang app quản lý quán cho chủ quán duyệt
+        bao = bool(setting(c, 'ql_url')) and (bool(d.get('_khoa')) or not co_pin(c))
         s = open_shift(c)
         c.execute('insert into cancels(order_id,label,name,qty,amount,reason,ts,day,bao,nguoi) values(?,?,?,?,?,?,?,?,?,?)',
                   (o['id'], o['label'], (x['name'] + ' ' + x['size']).strip(), n, n * x['price'], reason, now(), today(), '' if bao else '-',
@@ -1172,6 +1174,8 @@ def da_mo(c, tok):
 
 def can_pin(c, act, d):
     if act == 'line_set':  # giảm hoặc hủy món đã báo chế biến
+        if setting(c, 'ql_url'):  # đã nối app quản lý: nhân viên hủy được, món hủy gửi chủ quán duyệt sau
+            return False
         L = [one(c, 'select sent from lines where id=?', (i,)) for i in d.get('ids') or [d.get('id')]]
         return any(x and money(d.get('qty')) < x['sent'] for x in L)
     if act == 'bill':
@@ -1318,21 +1322,20 @@ def bao_thu(d):
 
 
 def bao_huy():
-    """Gửi các món hủy đang chờ báo. Mất mạng thì để lại, lần sau gửi tiếp trong vòng 24 giờ."""
+    """Gửi món nhân viên hủy sang app quản lý quán để chủ quán duyệt. Laptop tắt thì để lại, lần sau gửi tiếp trong vòng 7 ngày."""
     with LOCK:
         c = connect()
-        k, s = setting(c, 'bao_huy') == '1' and setting(c, 'bao_kenh'), open_shift(c)
         L = rows(c, "select * from cancels where bao='' and ts>=? order by id limit 50",
-                 ((datetime.datetime.now() - datetime.timedelta(hours=24)).strftime('%Y-%m-%d %H:%M:%S'),)) if k else []
+                 ((datetime.datetime.now() - datetime.timedelta(days=7)).strftime('%Y-%m-%d %H:%M:%S'),)) if setting(c, 'ql_url') else []
         c.close()
-    for x in L:
-        gui_bao(k, 'Hủy %d %s · %s' % (x['qty'], x['name'], x['label']), 'Lúc %s ngày %s/%s.\nLý do: %s\nTrị giá: %sđ%s' % (
-            x['ts'][11:16], x['ts'][8:10], x['ts'][5:7], x['reason'], '{:,}'.format(x['amount']), '\nCa: ' + s['who'] if s else ''))
-        with LOCK:
-            c = connect()
-            with c:
-                c.execute('update cancels set bao=? where id=?', (now(), x['id']))
-            c.close()
+    if not L:
+        return
+    r = ql_goi('/api/pos/huy', {'ds': [{k: x[k] for k in ('id', 'ts', 'label', 'name', 'qty', 'amount', 'reason', 'nguoi')} for x in L]}, cho=5)
+    with LOCK:
+        c = connect()
+        with c:
+            c.executemany("update cancels set bao=? where id=? and bao=''", [(now(), i) for i in r.get('nhan') or []])
+        c.close()
 
 
 def bao_nen():
@@ -1349,8 +1352,10 @@ def bao_nen():
                 print('Không sao lưu tự động được:', e, flush=True)
         try:
             bao_huy()
+        except MatNoi:  # laptop tắt: chờ lần sau, không in lỗi mỗi phút
+            pass
         except Exception as e:  # noqa
-            print('Chưa báo được món hủy, sẽ gửi lại:', e, flush=True)
+            print('Chưa gửi được món hủy sang app quản lý, sẽ gửi lại:', e, flush=True)
 
 
 # ------------------------------------------------------------ gửi két sang app quản lý quán
@@ -1537,6 +1542,8 @@ def a_settings(c, d):
         raise E('Mã QR chuyển khoản: hãy chọn ngân hàng và nhập đúng số tài khoản')
     if d.get('bao_huy') == '1' or d.get('bao_kenh'):
         kenh(d.get('bao_kenh'))
+    if 'le_bep' in d and not 0 <= money(d['le_bep'], 'Khoảng trống đầu phiếu') <= 50:
+        raise E('Khoảng trống đầu phiếu chế biến từ 0 đến 50 mm')
     for k in ('tem_w', 'tem_h'):
         if k in d and not 15 <= money(d[k], 'Cỡ tem') <= 110:
             raise E('Cỡ tem phải từ 15 đến 110 mm')
