@@ -20,14 +20,26 @@ Bấm đúp **Chay.bat**. Trình duyệt tự mở http://localhost:8090. Giữ 
 
 ## Làm lần đầu
 
-1. **Phòng bàn** → *Thêm nhiều bàn*: ví dụ bàn 1 đến 14 khu Nhà, rồi 15 đến 35 khu Sân.
+1. **Phòng bàn** → *Thêm nhiều bàn*: ví dụ bàn 1 đến 35.
 2. **Thực đơn** → *Nhập từ Excel*: ở phần mềm cũ, xuất danh sách hàng hóa ra file. Mở file, bôi đen cả bảng kèm dòng tiêu đề, Ctrl+C rồi dán vào. Chọn nhóm nào báo về Pha chế, nhóm nào về Bếp.
 3. **Cài đặt**: địa chỉ, điện thoại, khổ giấy 80 hoặc 58 mm, thông tin chuyển khoản.
 4. **Ca & két** → *Mở ca*: nhập tiền có sẵn trong két.
 
+## Sửa thực đơn và ảnh món
+
+Vào **Thực đơn**. Sửa tên, giá, nhóm, nơi làm ngay trên bảng: rời ô là tự lưu. Tick nhiều món để đổi nhóm, đổi nơi làm hoặc xóa một lượt. Bấm ô ảnh để chọn ảnh món. Món lỡ xóa khôi phục được ở *Món đã bỏ*.
+
+Mang thực đơn sang máy khác: *Chuyển máy / Nhập* → *Xuất thực đơn*, chép tệp sang máy kia rồi bấm *Nhận tệp thực đơn*. Ảnh món nằm trong `du-lieu/anh/`, bản sao lưu hằng ngày không gồm ảnh.
+
+**Nhóm món:** bấm tên nhóm bên trái để đưa nhóm lên trước hoặc xuống sau khi bán hàng, đổi tên nhóm (trùng tên thì gộp lại), chọn nhóm có in tem.
+
+**Tùy chọn món:** mỗi bộ là một câu hỏi khi gọi món, ví dụ *Cấp độ cay* cho mì cay. *Phải chọn ít nhất* từ 1 trở lên thì bấm món là hiện bảng chọn ngay. Để 0 thì chỉ hiện khi bấm nút **⋯** trên món.
+
 ## Bán hàng
 
 Bấm vào bàn (hoặc *+ Mang về*) → chọn món → *Báo chế biến* → *Thanh toán*.
+
+Có sẵn 8 ô mang về, *MV 1* đến *MV 8*. Bấm thẳng vào ô, hoặc bấm *+ Mang về* để phần mềm lấy ô trống kế tiếp, xoay vòng đủ 8 số mới dùng lại. Đầy cả 8 thì tự thêm số 9. Đổi số ô ở trang **Phòng bàn**.
 
 | Phím | Việc |
 |---|---|
@@ -36,14 +48,52 @@ Bấm vào bàn (hoặc *+ Mang về*) → chọn món → *Báo chế biến* �
 | F3 | In phiếu tạm tính |
 | F4 | Thanh toán |
 
-- Nút **⋯** trên món: chọn topping, ghi chú, số lượng.
-- **Chuyển/Gộp**, **Tách đơn**, **Giảm giá** nằm dưới đơn.
+- **Sửa đơn:** nút − + để đổi số lượng, dấu **✕** cuối dòng để xóa, chạm thẳng vào món để sửa đường, đá, cấp độ, topping, ghi chú. Cùng một món thì gom lại, bên dưới ghi từng kiểu. Đơn càng dài chữ càng nhỏ lại để xem được hết.
+- Bấm *Thanh toán* thì hiện danh sách món của bàn ở bên trái, đọc lại cho khách kiểm tra rồi mới thu tiền.
+- **Khách cùng bàn trả riêng:** trong bảng thanh toán bấm *Thanh toán từng phần*, bấm vào món của khách đó (nút − + nếu chỉ lấy vài phần), thu tiền rồi *Hoàn tất*. Món còn lại vẫn nằm ở bàn, thu tiếp người sau. Giảm giá được chia theo tỉ lệ.
+- **Gọi nhiều phần mỗi phần một khác**, ví dụ 6 mì cay 6 cấp độ: nhập số lượng thì hiện ô cho từng phần, chọn cấp cho phần nào xong tự sang phần kế tiếp. Muốn giống hết thì bấm *Giống nhau*. Món nước: chạm món đủ số cốc, chạm vào món đó trong đơn rồi bấm *Mỗi phần một khác*.
+- Nút **⋯** trên món: chọn đá, đường, topping, ghi chú, số lượng.
+- **Khách gọi thêm topping**: chạm vào món trong đơn. Món nhiều phần thì chọn áp dụng cho mấy phần. Món chưa báo chế biến còn đổi được cỡ, đường, đá, ghi chú. Món đã báo thì thêm được topping và đổi mức đường, đá. Phần mềm in phiếu *THÊM TOPPING* cho nơi làm, đơn mang về có thêm tem *GỌI THÊM* chỉ ghi phần thêm để dán chồng lên tem cũ.
+- Hóa đơn cho khách ghi mỗi topping có tiền thành một dòng riêng. Cấp độ, mức đường, đá và ghi chú chỉ có trên phiếu chế biến và tem.
+- **Chuyển/Gộp**, **Tách đơn**, **Giảm giá** nằm dưới đơn. Khách ngồi bàn đổi ý mang về: *Chuyển/Gộp → Chuyển thành Mang về*.
 - Hủy món đã báo chế biến phải ghi lý do, phần mềm in phiếu hủy và đưa vào báo cáo.
 - Thanh toán được bằng tiền mặt, chuyển khoản, thẻ, hoặc kết hợp.
+
+## Mức đường, mức đá
+
+Khi gọi món, đường và đá nằm chung khối *Topping*, bấm mốc 0, 30, 50 hoặc 70%. Không bấm nghĩa là bình thường. Mốc đã chọn in đậm trên tem và có trên phiếu pha chế. Muốn 2 cốc cùng món khác mức: chạm vào món trong đơn rồi bấm *Mỗi phần một khác*.
+
+Bật, tắt hoặc thêm mốc ở **Cài đặt → Mức đường, mức đá**, kèm nhóm món được áp dụng.
+
+## Mã QR chuyển khoản
+
+Vào **Cài đặt → Mã QR chuyển khoản**: chọn ngân hàng, nhập số tài khoản, bấm *Xem thử mã QR* rồi dùng app ngân hàng quét thử. Đúng tên chủ tài khoản thì tick *Dùng mã QR* và *Lưu cài đặt*. Mã có sẵn số tiền và tên bàn, hiện lúc thanh toán chuyển khoản và in trên phiếu tạm tính. Phần mềm không tự biết tiền đã về, thu ngân phải xem tài khoản trước khi bấm *Hoàn tất*.
+
+## Nhân viên mở ca
+
+Đã nối app quản lý quán (xem *Cách nối* bên dưới) thì nhân viên mở ca bằng tên và **mã PIN chấm công** của mình: *Ca & két → Mở ca*, chạm vào tên, nhập PIN, nhập tiền trong két. Danh sách nhân viên và PIN lấy từ app quản lý, không phải nhập lại ở đây. Ai chưa có PIN thì đặt ở app quản lý.
+
+- **Đổi người giữa ca:** chạm vào *Ca: tên* ở góc trên bên phải, người mới chạm tên mình và nhập PIN. Từ đó hóa đơn và món hủy ghi tên người mới.
+- Mỗi hóa đơn ghi người thu tiền (xem ở trang *Hóa đơn*), món hủy ghi người hủy (xem ở *Báo cáo*).
+- **Laptop tắt hoặc mất Wi-Fi:** ai đã mở ca được ở máy này một lần thì vẫn vào được bằng PIN cũ. Người chưa vào lần nào thì phải chờ nối lại, hoặc chủ quán bấm *Chủ quán mở ca* rồi nhập mã PIN chủ quán.
+- Đổi PIN hoặc cho nghỉ ở app quản lý thì lần nối được kế tiếp máy bán hàng tự cập nhật.
+- Các việc cần mã PIN chủ quán vẫn như cũ (xem mục *Mã PIN chủ quán*).
+
+Chưa nối app quản lý thì mở ca như trước, gõ tên người thu ngân.
 
 ## Cuối ca
 
 **Ca & két** → *Chốt ca*: đếm tiền trong két rồi nhập vào. Phiếu chốt ca có đủ số để điền phần Két tiền bên phần mềm quản lý quán. Hóa đơn chỉ hủy được khi ca của nó chưa chốt.
+
+Đã nối app quản lý quán thì sau khi chốt ca sẽ hiện bảng *Gửi báo cáo két*: chọn tên, nhập mã PIN chấm công, tiền để lại két rồi bấm *Gửi*. Laptop đang tắt thì gửi sau ở trang **Ca & két**, trong vòng 2 ngày.
+
+**Cách nối:** *Cài đặt → Nối app quản lý quán*, nhập địa chỉ hiện ở cửa sổ app quản lý trên laptop, ví dụ `192.168.1.20:8080`, bấm *Kiểm tra* rồi *Lưu cài đặt*. Nên đặt IP cố định cho laptop.
+
+## Mã PIN chủ quán
+
+Đặt ở **Cài đặt**. Có mã PIN thì các việc này mới làm được: hủy hóa đơn, xem báo cáo và hóa đơn ca cũ, sửa thực đơn, bàn, cài đặt, giảm giá, hủy món đã báo chế biến. Bán hàng, thu tiền, chốt ca và báo hết món không cần mã.
+
+Ở màn bán hàng, mỗi lần nhập mã chỉ làm được một việc. Ở các trang khác, phần mềm khóa lại khi bấm *Khóa lại*, khi về trang Bán hàng, hoặc sau 10 phút không dùng.
 
 ## Máy in
 
@@ -54,11 +104,13 @@ Vào **Cài đặt → In ấn**. Chọn máy in cho hóa đơn và cho từng k
 - Khu chế biến để trống thì in chung máy in hóa đơn.
 - In bị tràn hoặc thiếu mép phải: đổi khổ giấy sang *80 mm, máy 180 dpi* hoặc *58 mm*.
 
-Dùng cho máy in nhiệt hóa đơn chuẩn ESC/POS. Chưa in được máy in tem nhãn và máy A4.
+**Tem dán cốc:** cài máy in tem vào Windows trước, chọn đúng cỡ giấy tem trong driver. Đặt tên máy in trong Windows là **MAYTEM** thì phần mềm tự dùng, tên khác thì chọn ở *Cài đặt → Tem dán cốc*. Cỡ tem có sẵn là 50 x 30 mm. Bấm *In thử* để xem. Tem in lúc báo chế biến, chỉ cho đơn mang về, mỗi cốc một tem.
+
+Hóa đơn và phiếu chế biến dùng máy in nhiệt chuẩn ESC/POS, không in được ra máy A4.
 
 ## Dữ liệu
 
-Nằm trong `du-lieu/pos.db`. Mỗi ngày mở phần mềm, máy tự sao lưu một bản vào `du-lieu/sao-luu/`, giữ 30 bản. Nên chép thư mục `du-lieu` ra USB mỗi tuần.
+Nằm trong `du-lieu/pos.db`. Mỗi ngày phần mềm tự sao lưu một bản vào `du-lieu/sao-luu/`, giữ 30 bản. Nên chép thư mục `du-lieu` ra USB mỗi tuần.
 
 ## Chuyển dữ liệu sang máy khác
 

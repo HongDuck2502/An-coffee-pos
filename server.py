@@ -11,6 +11,7 @@ import ipaddress
 import json
 import os
 import re
+import secrets
 import shutil
 import socket
 import sqlite3
@@ -18,6 +19,7 @@ import ssl
 import subprocess
 import sys
 import threading
+import time
 import traceback
 import urllib.request
 import webbrowser
@@ -27,14 +29,18 @@ BASE = os.path.dirname(os.path.abspath(__file__))
 DATA = os.environ.get('POS_DATA') or os.path.join(BASE, 'du-lieu')
 DB = os.path.join(DATA, 'pos.db')
 BACKUP = os.path.join(DATA, 'sao-luu')
+ANH = os.path.join(DATA, 'anh')  # ảnh món, tên tệp lưu ở items.photo
 HOST = '127.0.0.1'  # chỉ chính máy này mở được
 PORT = int(os.environ.get('POS_PORT') or 8090)
 LOCK = threading.Lock()
-VERSION = '1.1'
+VERSION = '1.3'
 KHO = 'HongDuck2502/An-coffee-pos'  # kho GitHub chứa bản cập nhật, dạng 'tài-khoản/tên-kho'. Trống thì ẩn phần cập nhật
 NGUON = os.environ.get('POS_NGUON') or (KHO and 'https://raw.githubusercontent.com/%s/main/' % KHO)
 TEP = ('server.py', 'index.html', 'HUONG_DAN.md', 'chung-chi.pem')  # chỉ những tệp này được thay khi cập nhật
+NTFY = os.environ.get('POS_NTFY') or 'https://ntfy.sh'  # báo hủy món về điện thoại chủ quán, cùng app với phần mềm quản lý quán
+MAY_TEM = 'MAYTEM'  # chưa chọn máy in tem thì tự dùng máy có tên này
 MO_LAI = threading.Event()
+CO_BAO = threading.Event()  # có món hủy cần báo
 CAP_NHAT = threading.Lock()
 
 
@@ -69,15 +75,25 @@ create table if not exists shifts(
   closed text, counted integer, note text default '', summary text);
 create table if not exists cash_moves(
   id integer primary key autoincrement, shift_id integer, kind text, amount integer, note text, ts text);
+create table if not exists opts(
+  id integer primary key autoincrement, name text not null, picks text default '[]', items text default '[]',
+  grps text default '[]', min integer default 0, max integer default 0);
 """
 
 DEFAULTS = {'shop': 'An Coffee & Food', 'address': '', 'phone': '', 'footer': 'An xin cảm ơn quý khách!',
             'paper': '80', 'bank_info': '', 'kitchen_print': '1',
-            'paper_bep': '80', 'allow_tam': '1', 'send_on_pay': '1',
+            'paper_bep': '80', 'allow_tam': '1', 'send_on_pay': '1', 'anh_ban': '1',
             'ten_pc': 'Pha chế', 'ten_bep': 'Bếp', 'ten_k3': '', 'ten_k4': '',
             # Máy in: tên máy in Windows hoặc IP máy in LAN, trống là hiện hộp thoại in
-            'prn_bill': '', 'prn_pc': '', 'prn_bep': '', 'prn_k3': '', 'prn_k4': ''}
+            'prn_bill': '', 'prn_pc': '', 'prn_bep': '', 'prn_k3': '', 'prn_k4': '',
+            'prn_tem': '', 'tem_w': '50', 'tem_h': '30',  # tem dán cốc, mm. prn_tem trống: tự tìm MAYTEM, '-': không in
+            'so_mv': '8',  # số ô mang về hiện sẵn
+            'bao_huy': '0', 'bao_kenh': '',  # báo hủy món về điện thoại qua app ntfy
+            # Mã QR chuyển khoản theo chuẩn VietQR
+            'qr_bat': '0', 'qr_bin': '', 'qr_stk': '', 'qr_ten': '', 'qr_nd': 'An Coffee', 'qr_tt': '1', 'qr_tam': '1',
+            'ql_url': ''}  # địa chỉ app quản lý quán, ví dụ http://192.168.1.20:8080
 KHU = ('pc', 'bep', 'k3', 'k4')
+LOAI = {'duong': 'Đường', 'da': 'Đá'}
 
 
 def now():
@@ -126,6 +142,30 @@ def init_db():
     c = connect()
     with c:
         c.executescript(SCHEMA)
+        if 'photo' not in [r['name'] for r in rows(c, 'pragma table_info(items)')]:
+            c.execute("alter table items add column photo text default ''")
+        if 'ql' not in [r['name'] for r in rows(c, 'pragma table_info(shifts)')]:  # đã gửi két sang app quản lý quán lúc nào
+            c.execute("alter table shifts add column ql text default ''")
+        cot = lambda b: [r['name'] for r in rows(c, 'pragma table_info(%s)' % b)]
+        if 'bao' not in cot('cancels'):  # trống: chờ báo, '-': không báo, còn lại là giờ đã báo
+            c.execute("alter table cancels add column bao text default '-'")
+        if 'them' not in cot('lines'):  # topping khách gọi thêm sau khi món đã báo chế biến
+            c.execute("alter table lines add column them text default ''")
+        if 'dang' not in cot('shifts'):  # người đang đứng quầy, đổi được giữa ca
+            c.execute("alter table shifts add column dang text default ''")
+        if 'thu_ngan' not in cot('orders'):
+            c.execute("alter table orders add column thu_ngan text default ''")
+        if 'nguoi' not in cot('cancels'):
+            c.execute("alter table cancels add column nguoi text default ''")
+        # Nhân viên lấy từ app quản lý quán. Nhớ PIN (đã băm) của lần đăng nhập được gần nhất để laptop tắt vẫn mở ca được
+        c.execute('create table if not exists nv(id integer primary key, name text, muoi text, bam text)')
+        if 'loai' not in cot('opts'):  # loai: duong, da (chỉnh trong Cài đặt); md: mục tự chọn sẵn
+            c.execute("alter table opts add column loai text default ''")
+            c.execute('alter table opts add column md integer default 0')
+            for k, t in LOAI.items():
+                o = next((o for o in rows(c, 'select id, name from opts') if o['name'].strip().casefold() == t.casefold()), None)
+                if o:
+                    c.execute('update opts set loai=? where id=?', (k, o['id']))
         for k, v in DEFAULTS.items():
             c.execute('insert or ignore into settings values(?,?)', (k, v))
         # Máy mới: nạp sẵn thực đơn và bàn đi kèm gói cài
@@ -134,6 +174,13 @@ def init_db():
             with open(f, encoding='utf-8') as h:
                 d = json.load(h)
             seed(c, d)
+        if not one(c, "select 1 x from settings where key='muc_moc'"):  # đổi một lần sang các mốc 0, 30, 50, 70%
+            cu = {o['loai']: o for o in rows(c, "select * from opts where loai<>''")}
+            grps = {k: json.loads(cu[k]['grps']) if k in cu else nhom(c)['tem'] for k in LOAI}
+            if all(grps.values()):
+                for k in LOAI:
+                    a_muc_save(c, {'loai': k, 'muc': ['0%', '30%', '50%', '70%'], 'grps': grps[k], 'bat_buoc': k in cu and cu[k]['min']})
+                c.execute("insert into settings values('muc_moc','1')")
     c.close()
 
 
@@ -211,11 +258,39 @@ def state(c):
                    ((datetime.datetime.now() - datetime.timedelta(hours=12)).strftime('%Y-%m-%d %H:%M:%S'),))
     for x in kitchen:
         x['tops'] = json.loads(x['tops'])
-    return {'settings': {r['key']: r['value'] for r in rows(c, 'select * from settings')},
-            'tables': rows(c, 'select * from tables where active=1 order by area, id'),
+    cho = one(c, "select id, who, closed from shifts where closed>=? and ql='' order by id desc limit 1",
+              ((datetime.datetime.now() - datetime.timedelta(days=2)).strftime('%Y-%m-%d %H:%M:%S'),)) if setting(c, 'ql_url') else None
+    return {'settings': {r['key']: r['value'] for r in rows(c, 'select * from settings') if r['key'] in DEFAULTS},
+            'opts': cac_opt(c), 'nhom': nhom(c), 'cho_gui': cho, 'may_tem': may_tem(c),
+            'tables': rows(c, 'select * from tables where active=1 order by id'),
             'items': items, 'shift': s, 'kitchen': kitchen, 'now': now(),
             'version': VERSION, 'update': bool(NGUON), 'autostart': tu_mo(),
             'orders': [full(c, o) for o in rows(c, "select * from orders where status='open' order by id")]}
+
+
+def cac_opt(c):
+    """Bộ tùy chọn theo món, ví dụ cấp độ cay cho mì cay. Topping đã xóa khỏi thực đơn thì không tính."""
+    con = {r['id']: r['out'] for r in rows(c, 'select id, out from items where active=1 and topping=1')}
+    out = rows(c, 'select * from opts order by id')
+    for o in out:
+        for k in ('picks', 'items', 'grps'):
+            o[k] = json.loads(o[k])
+        o['picks'] = [i for i in o['picks'] if i in con]
+        o['min'] = min(o['min'], len(o['picks']))
+        o['md'] = o['md'] if o['md'] in o['picks'] and not con[o['md']] else 0
+    return [o for o in out if o['picks']]
+
+
+def nhom(c):
+    """tt: thứ tự nhóm khi bán hàng; tem: nhóm có in tem dán cốc."""
+    r = one(c, "select value from settings where key='nhom'")
+    d = json.loads(r['value']) if r else {}
+    return {'tt': d.get('tt') or [], 'tem': d.get('tem') or []}
+
+
+def luu_nhom(c, d):
+    c.execute("insert or replace into settings values('nhom',?)", (json.dumps(
+        {k: list(dict.fromkeys(str(x) for x in d.get(k) or [])) for k in ('tt', 'tem')}, ensure_ascii=False),))
 
 
 def get_order(c, oid, status='open'):
@@ -234,14 +309,21 @@ def table_label(c, tid):
     return t['name']
 
 
-def new_order(c, tid):
-    no = 0
-    if tid:
-        label = table_label(c, tid)
-    else:
-        no = one(c, 'select coalesce(max(no),0)+1 n from orders where table_id is null and substr(opened,1,10)=?',
-                 (today(),))['n']
-        label = 'Mang về %d' % no
+def so_mang_ve(c):
+    """Ô mang về kế tiếp còn trống, xoay vòng để số vừa trả tiền không bị cấp lại ngay khi khách còn chờ nước."""
+    ban = {r['no'] for r in rows(c, "select no from orders where table_id is null and status='open'")}
+    r, n = one(c, 'select no from orders where table_id is null and no>0 order by id desc limit 1'), int(setting(c, 'so_mv'))
+    cuoi = r['no'] if r and r['no'] <= n else 0
+    for i in range(n):
+        so = (cuoi + i) % n + 1
+        if so not in ban:
+            return so
+    return max(ban | {n}) + 1  # đầy hết thì thêm số mới
+
+
+def new_order(c, tid, mv=0):
+    no = 0 if tid else mv or so_mang_ve(c)
+    label = table_label(c, tid) if tid else 'Mang về %d' % no
     return c.execute('insert into orders(table_id,label,no,opened) values(?,?,?,?)', (tid, label, no, now())).lastrowid
 
 
@@ -250,7 +332,35 @@ def a_state(c, d):
     return None
 
 
+def lay_top(c, ids):
+    """Đọc topping từ thực đơn. Ghi kèm số thứ tự (i) để sau này còn sửa được món đã gọi."""
+    out = []
+    for tid in sorted(set(ids)):
+        t = one(c, 'select * from items where id=? and topping=1 and active=1', (tid,))
+        if not t:
+            raise E('Topping không còn trong thực đơn')
+        if t['out']:
+            raise E('"%s" đang báo hết' % t['name'])
+        out.append({'n': t['name'], 'p': json.loads(t['sizes'])[0]['p'], 'i': t['id']})
+    return out
+
+
+def kiem_opt(c, iid, grp, chon):
+    for o in cac_opt(c):
+        if iid in o['items'] or grp in o['grps']:
+            n = len(set(chon) & set(o['picks']))
+            if n < o['min'] or (o['max'] and n > o['max']):
+                raise E('%s: hãy chọn %s' % (o['name'], o['min'] if o['min'] == o['max'] else
+                                             'tối đa %d' % o['max'] if n > o['min'] else 'ít nhất %d' % o['min']))
+
+
 def a_line_add(c, d):
+    if d.get('phan'):  # nhiều phần cùng món, mỗi phần chọn khác nhau: ghi hết hoặc không ghi gì
+        oid = d.get('order_id')
+        for p in d['phan'][:100]:
+            oid = a_line_add(c, {'item_id': d.get('item_id'), 'table_id': d.get('table_id'), 'mv': d.get('mv'), 'order_id': oid,
+                                 'size': p.get('size'), 'tops': p.get('tops'), 'note': p.get('note'), 'qty': p.get('qty')})['order_id']
+        return {'order_id': oid}
     it = one(c, 'select * from items where id=? and active=1', (d.get('item_id'),))
     if not it:
         raise E('Món không còn trong thực đơn')
@@ -262,22 +372,26 @@ def a_line_add(c, d):
     qty = money(d.get('qty') or 1, 'Số lượng')
     if not 1 <= qty <= 999:
         raise E('Số lượng phải từ 1 đến 999')
-    tops, price = [], sizes[n]['p']
-    for tid in sorted(d.get('tops') or []):
-        t = one(c, 'select * from items where id=? and topping=1 and active=1', (tid,))
-        if not t:
-            raise E('Topping không còn trong thực đơn')
-        p = json.loads(t['sizes'])[0]['p']
-        tops.append({'n': t['name'], 'p': p})
-        price += p
+    tops = lay_top(c, d.get('tops') or [])
+    price = sizes[n]['p'] + sum(t['p'] for t in tops)
+    kiem_opt(c, it['id'], it['grp'], d.get('tops') or [])
     tops, note = json.dumps(tops, ensure_ascii=False), text(d, 'note')[:200]
     oid = d.get('order_id')
+    if not oid and d.get('table_id'):  # bàn vừa có đơn từ cửa sổ khác thì thêm vào đơn đó, không mở đơn thứ hai
+        co = one(c, "select id from orders where table_id=? and status='open' order by id limit 1", (d['table_id'],))
+        oid = co and co['id']
+    mv = 0 if oid or d.get('table_id') else money(d.get('mv'), 'Số mang về')
+    if mv:
+        if mv > 99:
+            raise E('Số mang về không hợp lệ')
+        co = one(c, "select id from orders where table_id is null and no=? and status='open' order by id limit 1", (mv,))
+        oid = co and co['id']
     if oid:
         get_order(c, oid)
     else:
-        oid = new_order(c, d.get('table_id') or None)
-    ex = one(c, 'select * from lines where order_id=? and item_id=? and size=? and tops=? and note=? and price=?',
-             (oid, it['id'], sizes[n]['n'], tops, note, price))
+        oid = new_order(c, d.get('table_id') or None, mv)
+    ex = one(c, 'select * from lines where order_id=? and item_id=? and size=? and tops=? and note=? and price=? and them=?',
+             (oid, it['id'], sizes[n]['n'], tops, note, price, ''))
     if ex:
         if ex['qty'] + qty > 999:
             raise E('Số lượng tối đa 999')
@@ -288,7 +402,87 @@ def a_line_add(c, d):
     return {'order_id': oid}
 
 
+def a_line_edit(c, d):
+    """Sửa món đã gọi, áp dụng cho n phần trong dòng. Chưa báo chế biến thì đổi được cỡ, topping, ghi chú.
+    Đã báo rồi thì chỉ thêm topping hoặc đổi mức đường, đá, và báo riêng phần thêm cho nơi làm."""
+    if d.get('qty'):  # đổi số lượng ngay trong hộp sửa, ghi cùng một lần với phần sửa
+        x, q = one(c, 'select * from lines where id=?', (d.get('id'),)), money(d['qty'], 'Số lượng')
+        if not x:
+            raise E('Món này không còn trong đơn')
+        if q < max(1, x['sent']):
+            raise E('Món đã báo chế biến, muốn giảm thì bấm dấu X cuối dòng để hủy')
+        if q != x['qty']:
+            a_line_set(c, {'id': x['id'], 'qty': q})
+        if not d.get('phan'):
+            return {'order_id': x['order_id'], 'ticket': None}
+    if d.get('phan'):  # mỗi phần trong dòng sửa một kiểu: ghi hết hoặc không ghi gì, chung một phiếu
+        r = [a_line_edit(c, dict(p, id=d.get('id'), phan=None)) for p in d['phan'][:100]]
+        t = [y['ticket'] for y in r if y['ticket']]
+        return {'order_id': r[0]['order_id'], 'ticket': dict(t[0], lines=[x for y in t for x in y['lines']]) if t else None}
+    x = one(c, 'select * from lines where id=?', (d.get('id'),))
+    if not x:
+        raise E('Món này không còn trong đơn')
+    o, cu, giu = get_order(c, x['order_id']), json.loads(x['tops']), {int(i) for i in d.get('giu') or []}
+    n, moi = money(d.get('n') or x['qty'], 'Số phần'), lay_top(c, d.get('them') or [])
+    if not 1 <= n <= x['qty']:
+        raise E('Số phần phải từ 1 đến %d' % x['qty'])
+    ma = lambda t: t.get('i') or (one(c, 'select id from items where name=? and topping=1 order by active desc', (t['n'],)) or {'id': 0})['id']
+    con = [dict(t, i=ma(t)) for i, t in enumerate(cu) if i in giu]  # topping giữ lại thì giữ giá lúc gọi
+    moi = [t for t in moi if t['i'] not in [y['i'] for y in con]]
+    tops = sorted(con + moi, key=lambda t: t['i'])
+    goc, size, note = x['price'] - sum(t['p'] for t in cu), x['size'], x['note']
+    if x['sent']:
+        doi = [o['picks'] for o in cac_opt(c) if o['loai'] and any(t['i'] in o['picks'] for t in moi)]
+        bo = [ma(t) for i, t in enumerate(cu) if i not in giu]
+        if not moi or any(not any(b in p for p in doi) for b in bo):
+            raise E('Món đã báo chế biến chỉ thêm được topping hoặc đổi mức đường, đá. Muốn đổi món thì hủy rồi gọi lại.')
+    else:
+        note = text(d, 'note')[:200]
+        if d.get('size') is not None:
+            it = one(c, 'select * from items where id=?', (x['item_id'],))
+            sizes, k = json.loads(it['sizes']) if it else [], money(d['size'], 'Cỡ')
+            if k >= len(sizes):
+                raise E('Cỡ không hợp lệ')
+            if sizes[k]['n'] != size:
+                goc, size = sizes[k]['p'], sizes[k]['n']
+    kiem_opt(c, x['item_id'], x['grp'], [t['i'] for t in tops])
+    s = max(0, n - (x['qty'] - x['sent']))  # số phần đã báo bị đổi; phần chưa báo thì đổi trước
+    f = max(0, s - (x['sent'] - x['done']))  # trong đó số phần đã làm xong
+    v = dict(x, size=size, note=note, tops=json.dumps(tops, ensure_ascii=False), price=goc + sum(t['p'] for t in tops))
+    them = ', '.join(t['n'] for t in moi)
+    if s:
+        v['them'] = ', '.join(t for t in (x['them'], them) if t) + (' (món đã làm xong)' if f == s else '')
+    if s and s < n:  # vừa có phần đã báo vừa có phần chưa báo thì tách riêng, để phiếu chế biến không lẫn
+        phan = [(n - s, 0, 0, ''), (s, s, 0, v['them'])]
+    else:
+        phan = [(n, s, 0, v['them'])]
+    if n == x['qty']:
+        c.execute('delete from lines where id=?', (x['id'],))
+    else:
+        c.execute('update lines set qty=qty-?, sent=sent-?, done=done-? where id=?', (n, s, f, x['id']))
+    for q, se, dn, th in phan:
+        y = None if se else one(c, 'select id from lines where order_id=? and item_id=? and name=? and khu=? and size=? and tops=? and '
+                                   "note=? and price=? and them='' and qty+?<=999",
+                                (o['id'], v['item_id'], v['name'], v['khu'], v['size'], v['tops'], v['note'], v['price'], q))
+        if y:
+            c.execute('update lines set qty=qty+? where id=?', (q, y['id']))
+            continue
+        co = n == x['qty'] and one(c, 'select 1 x from lines where id=?', (x['id'],)) is None
+        c.execute('insert into lines(id,order_id,item_id,name,grp,khu,size,tops,note,price,qty,sent,done,sent_at,them) '
+                  'values(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
+                  (x['id'] if co else None, o['id'], v['item_id'], v['name'], v['grp'], v['khu'], v['size'], v['tops'], v['note'],
+                   v['price'], q, se, dn, now() if se else None, th))
+    ticket = None
+    if s and x['khu']:
+        ticket = {'label': o['label'], 'ts': now(), 'mv': not o['table_id'], 'them': 1, 'lines': [dict(v, qty=s, tops=moi)]}
+    return {'order_id': o['id'], 'ticket': ticket}
+
+
 def a_line_set(c, d):
+    if d.get('ids'):  # xóa hoặc hủy mọi kiểu của một món: ghi hết hoặc không ghi gì, chung một phiếu
+        r = [a_line_set(c, dict(d, id=i, ids=None)) for i in d['ids'][:100]]
+        t = [y['ticket'] for y in r if y['ticket']]
+        return {'order_id': r[-1]['order_id'], 'ticket': dict(t[0], lines=[x for y in t for x in y['lines']]) if t else None}
     x = one(c, 'select * from lines where id=?', (d.get('id'),))
     if not x:
         raise E('Món này không còn trong đơn')
@@ -301,8 +495,13 @@ def a_line_set(c, d):
         if not reason:
             raise E('Món đã báo chế biến, cần ghi lý do hủy')
         n = x['sent'] - qty
-        c.execute('insert into cancels(order_id,label,name,qty,amount,reason,ts,day) values(?,?,?,?,?,?,?,?)',
-                  (o['id'], o['label'], (x['name'] + ' ' + x['size']).strip(), n, n * x['price'], reason, now(), today()))
+        bao = setting(c, 'bao_huy') == '1' and setting(c, 'bao_kenh')
+        s = open_shift(c)
+        c.execute('insert into cancels(order_id,label,name,qty,amount,reason,ts,day,bao,nguoi) values(?,?,?,?,?,?,?,?,?,?)',
+                  (o['id'], o['label'], (x['name'] + ' ' + x['size']).strip(), n, n * x['price'], reason, now(), today(), '' if bao else '-',
+                   (s['dang'] or s['who']) if s else ''))
+        if bao:
+            CO_BAO.set()
         if x['khu']:
             ticket = {'label': o['label'], 'cancel': reason, 'ts': now(),
                       'lines': [dict(x, qty=n, tops=json.loads(x['tops']))]}
@@ -334,7 +533,7 @@ def send(c, o):
             if x['khu']:
                 out.append(dict(x, qty=x['qty'] - x['sent']))
             c.execute('update lines set sent=qty, sent_at=? where id=?', (now(), x['id']))
-    return {'label': o['label'], 'lines': out, 'ts': now()} if out else None
+    return {'label': o['label'], 'lines': out, 'ts': now(), 'mv': not o['table_id']} if out else None
 
 
 def a_send(c, d):
@@ -343,14 +542,15 @@ def a_send(c, d):
         ls = [dict(x, qty=x['sent']) for x in load_lines(c, o['id']) if x['khu'] and x['sent']]
         if not ls:
             raise E('Đơn chưa có món nào đã báo')
-        return {'ticket': {'label': o['label'] + ' (IN LẠI)', 'lines': ls, 'ts': now()}}
+        return {'ticket': {'label': o['label'] + ' (IN LẠI)', 'lines': ls, 'ts': now(),
+                           'ten': o['label'], 'mv': not o['table_id']}}
     if not one(c, 'select 1 x from lines where order_id=? and qty>sent', (o['id'],)):
         raise E('Không có món mới để báo')
     return {'ticket': send(c, o)}
 
 
 def a_done(c, d):
-    c.execute('update lines set done=sent where id=?', (d.get('id'),))
+    c.execute("update lines set done=sent, them='' where id=?", (d.get('id'),))
 
 
 def a_discount(c, d):
@@ -361,17 +561,38 @@ def a_discount(c, d):
     c.execute('update orders set disc_type=?, disc_value=? where id=?', (t, v, o['id']))
 
 
+def gop_dong(c, tu, den):
+    """Dời món sang đơn khác, món giống hệt thì cộng số lượng vào dòng đã có."""
+    for x in rows(c, 'select * from lines where order_id=? order by id', (tu,)):
+        y = one(c, 'select * from lines where order_id=? and item_id=? and name=? and khu=? and size=? and tops=? and note=? '
+                   "and price=? and them='' and ?='' and qty+?<=999", (den, x['item_id'], x['name'], x['khu'], x['size'], x['tops'], x['note'],
+                                                 x['price'], x['them'], x['qty']))
+        if y:
+            luc = min([t for t in (x['sent_at'], y['sent_at']) if t], default=None)
+            c.execute('update lines set qty=qty+?, sent=sent+?, done=done+?, sent_at=? where id=?',
+                      (x['qty'], x['sent'], x['done'], luc, y['id']))
+            c.execute('delete from lines where id=?', (x['id'],))
+        else:
+            c.execute('update lines set order_id=? where id=?', (den, x['id']))
+
+
 def a_move(c, d):
-    """Chuyển sang bàn trống (table_id) hoặc gộp vào đơn khác (to_order)."""
+    """Chuyển sang bàn trống (table_id), thành mang về (mang_ve) hoặc gộp vào đơn khác (to_order)."""
     o = get_order(c, d.get('order_id'))
     if d.get('to_order'):
         to = get_order(c, d['to_order'])
         if to['id'] == o['id']:
             raise E('Hãy chọn đơn khác')
-        c.execute('update lines set order_id=? where order_id=?', (to['id'], o['id']))
+        gop_dong(c, o['id'], to['id'])
         c.execute('update cancels set order_id=? where order_id=?', (to['id'], o['id']))
         c.execute('delete from orders where id=?', (o['id'],))
         return {'order_id': to['id']}
+    if d.get('mang_ve'):
+        if not o['table_id']:
+            raise E('Đơn này đang là mang về')
+        no = so_mang_ve(c)
+        c.execute('update orders set table_id=null, label=?, no=? where id=?', ('Mang về %d' % no, no, o['id']))
+        return {'order_id': o['id']}
     label = table_label(c, d.get('table_id'))
     if one(c, "select 1 x from orders where table_id=? and status='open'", (d['table_id'],)):
         raise E('Bàn này vừa có khách, hãy chọn lại')
@@ -379,16 +600,15 @@ def a_move(c, d):
     return {'order_id': o['id']}
 
 
-def a_split(c, d):
-    o = get_order(c, d.get('order_id'))
-    pick = {int(k): money(v, 'Số lượng') for k, v in (d.get('qty') or {}).items()}
+def tach_dong(c, o, qty, label):
+    """Dời số phần đã chọn {mã dòng: số lượng} sang một đơn mới cùng bàn. Trả về None nếu chọn hết cả đơn."""
+    pick = {int(k): money(v, 'Số lượng') for k, v in qty.items()}
     lines = load_lines(c, o['id'])
     n = sum(min(pick.get(x['id'], 0), x['qty']) for x in lines)
     if not n:
-        raise E('Chưa chọn món để tách')
+        raise E('Chưa chọn món nào')
     if n == sum(x['qty'] for x in lines):
-        raise E('Phải để lại ít nhất một món ở đơn cũ')
-    label = o['label'] if o['label'].endswith('(tách)') else o['label'] + ' (tách)'
+        return None
     nid = c.execute('insert into orders(table_id,label,no,opened) values(?,?,?,?)',
                     (o['table_id'], label, o['no'], o['opened'])).lastrowid
     for x in lines:
@@ -398,11 +618,34 @@ def a_split(c, d):
         elif q:
             s = min(q, x['sent'])
             f = min(s, x['done'])
-            c.execute('insert into lines(order_id,item_id,name,grp,khu,size,tops,note,price,qty,sent,done,sent_at) '
-                      'select ?,item_id,name,grp,khu,size,tops,note,price,?,?,?,sent_at from lines where id=?',
+            c.execute('insert into lines(order_id,item_id,name,grp,khu,size,tops,note,price,qty,sent,done,sent_at,them) '
+                      'select ?,item_id,name,grp,khu,size,tops,note,price,?,?,?,sent_at,them from lines where id=?',
                       (nid, q, s, f, x['id']))
             c.execute('update lines set qty=qty-?, sent=sent-?, done=done-? where id=?', (q, s, f, x['id']))
+    return nid
+
+
+def a_split(c, d):
+    o = get_order(c, d.get('order_id'))
+    nid = tach_dong(c, o, d.get('qty') or {}, o['label'] if o['label'].endswith('(tách)') else o['label'] + ' (tách)')
+    if not nid:
+        raise E('Phải để lại ít nhất một món ở đơn cũ')
     return {'order_id': nid}
+
+
+def tach_tra(c, o, qty):
+    """Khách cùng bàn trả riêng: tách phần đã chọn thành một đơn để thu tiền, giảm giá chia theo tỉ lệ tiền hàng."""
+    nid = tach_dong(c, o, qty, o['label'])
+    if not nid:
+        return o, None  # chọn hết thì là thanh toán cả đơn
+    if o['disc_type'] == '%':
+        c.execute("update orders set disc_type='%', disc_value=? where id=?", (o['disc_value'], nid))
+    elif o['discount']:
+        g = full(c, get_order(c, nid))['gross']
+        phan = o['discount'] * g // o['gross']
+        c.execute('update orders set disc_value=? where id=?', (phan, nid))
+        c.execute('update orders set disc_value=? where id=?', (o['discount'] - phan, o['id']))
+    return full(c, get_order(c, nid)), o['id']
 
 
 def a_pay(c, d):
@@ -411,6 +654,9 @@ def a_pay(c, d):
         raise E('Chưa mở ca. Vào mục Ca & két để mở ca trước khi thu tiền.')
     if not o['lines']:
         raise E('Đơn chưa có món')
+    con = None
+    if d.get('qty') is not None:
+        o, con = tach_tra(c, o, d['qty'])
     if money(d.get('total')) != o['total']:
         raise E('Đơn vừa thay đổi, hãy kiểm tra lại số tiền')
     bank, card = money(d.get('bank')), money(d.get('card'))
@@ -423,10 +669,10 @@ def a_pay(c, d):
     ticket = send(c, o) if setting(c, 'send_on_pay') == '1' else None
     seq = one(c, 'select coalesce(max(seq),0)+1 n from orders')['n']
     c.execute("update orders set seq=?, code=?, status='paid', closed=?, day=?, shift_id=?, gross=?, discount=?, total=?, "
-              'cash=?, bank=?, card=?, given=? where id=?',
+              'cash=?, bank=?, card=?, given=?, thu_ngan=? where id=?',
               (seq, 'HD%06d' % seq, now(), s['day'], s['id'], o['gross'], o['discount'], o['total'],
-               cash, bank, card, given, o['id']))
-    return {'bill': full(c, get_order(c, o['id'], None)), 'ticket': ticket}
+               cash, bank, card, given, s['dang'] or s['who'], o['id']))
+    return {'bill': full(c, get_order(c, o['id'], None)), 'ticket': ticket, 'con': con}  # con: đơn còn lại ở bàn
 
 
 # ------------------------------------------------------------ hóa đơn, ca & két
@@ -435,6 +681,9 @@ def span(d):
 
 
 def a_bills(c, d):
+    if d.get('_khoa'):  # chưa nhập PIN thì chỉ xem được hóa đơn của ca đang mở
+        s = open_shift(c)
+        return rows(c, "select * from orders where status in ('paid','void') and shift_id=? order by closed desc, id desc", (s['id'] if s else 0,))
     return rows(c, "select * from orders where status in ('paid','void') and day between ? and ? order by closed desc, id desc", span(d))
 
 
@@ -456,8 +705,8 @@ def a_shift_open(c, d):
         raise E('Đang có ca mở')
     if not text(d, 'who'):
         raise E('Hãy ghi tên người thu ngân')
-    c.execute('insert into shifts(who,opened,day,start) values(?,?,?,?)',
-              (text(d, 'who'), now(), today(), money(d.get('start'), 'Tiền đầu ca')))
+    c.execute('insert into shifts(who,opened,day,start,dang) values(?,?,?,?,?)',
+              (text(d, 'who'), now(), today(), money(d.get('start'), 'Tiền đầu ca'), text(d, 'who')))
 
 
 def a_cash_move(c, d):
@@ -481,7 +730,18 @@ def a_shift_close(c, d):
     c.execute('update shifts set closed=?, counted=?, note=?, summary=? where id=?',
               (now(), money(d['counted'], 'Tiền đếm được'), text(d, 'note'),
                json.dumps(shift_sum(c, s), ensure_ascii=False), s['id']))
-    return {'id': s['id']}
+    return a_shift_last(c, d)
+
+
+def a_shift_last(c, d):
+    s = one(c, 'select * from shifts where closed is not null order by id desc limit 1')
+    if s:
+        s['sum'] = json.loads(s.pop('summary'))
+    return s
+
+
+def a_ql_bo(c, d):
+    c.execute("update shifts set ql='bỏ qua' where id=? and ql=''", (d.get('id'),))
 
 
 def a_shifts(c, d):
@@ -529,8 +789,203 @@ def a_item_save(c, d):
     v = clean_item(d)
     if d.get('id'):
         c.execute('update items set name=?,grp=?,khu=?,sizes=?,topping=? where id=?', v + (d['id'],))
+        return {'id': d['id']}
+    return {'id': c.execute('insert into items(name,grp,khu,sizes,topping) values(?,?,?,?,?)', v).lastrowid}
+
+
+def a_item_photo(c, d):
+    """Trang web đã thu nhỏ ảnh thành JPEG. data trống là gỡ ảnh. Tệp cũ giữ lại để bản sao lưu cũ vẫn đủ ảnh."""
+    x = one(c, 'select id from items where id=? and active=1', (d.get('id'),))
+    if not x:
+        raise E('Món không còn trong thực đơn')
+    c.execute('update items set photo=? where id=?', (ghi_anh(x['id'], d.get('data')), x['id']))
+
+
+def ghi_anh(iid, data):
+    if not data:
+        return ''
+    try:
+        b = base64.b64decode(data, validate=True)
+    except (ValueError, TypeError):
+        b = b''
+    if b[:3] != b'\xff\xd8\xff' or len(b) > 500000:
+        raise E('Ảnh không hợp lệ')
+    ten = '%d-%s.jpg' % (iid, hashlib.sha256(b).hexdigest()[:12])
+    os.makedirs(ANH, exist_ok=True)
+    with open(os.path.join(ANH, ten), 'wb') as f:
+        f.write(b)
+    return ten
+
+
+def a_menu_export(c, d):
+    """Thực đơn kèm ảnh để mang sang máy khác."""
+    out = rows(c, 'select name,grp,khu,sizes,topping,photo from items where active=1 order by id')
+    for x in out:
+        x['sizes'], x['data'] = json.loads(x['sizes']), ''
+        p = os.path.join(ANH, x.pop('photo') or '-')
+        if os.path.isfile(p):
+            with open(p, 'rb') as f:
+                x['data'] = base64.b64encode(f.read()).decode()
+    ten = {r['id']: r['name'] for r in rows(c, 'select id, name from items where active=1')}
+    opts = [dict(o, **{k: [ten[i] for i in o[k] if i in ten] for k in ('picks', 'items')}, md=ten.get(o['md'], '')) for o in cac_opt(c)]
+    return {'loai': 'thuc-don-an-coffee', 'items': out, 'opts': opts, 'nhom': nhom(c)}
+
+
+def a_menu_import(c, d):
+    """Thay thực đơn đang dùng bằng tệp: trùng tên thì sửa, chưa có thì thêm, không có trong tệp thì bỏ.
+    Có 'thu' thì chỉ đếm, không ghi."""
+    m = d.get('menu')
+    if not isinstance(m, dict) or m.get('loai') != 'thuc-don-an-coffee' or not m.get('items'):
+        raise E('Đây không phải tệp thực đơn của phần mềm này')
+    co = {}
+    for i in rows(c, 'select id, name from items where active=1 order by id'):
+        co.setdefault(i['name'].casefold(), []).append(i['id'])
+    them = sua = 0
+    for x in m['items']:
+        v = clean_item(x)
+        ids = co.get(v[0].casefold())
+        them, sua = them + (not ids), sua + bool(ids)
+        if d.get('thu'):
+            if ids:
+                ids.pop(0)
+            continue
+        if ids:
+            iid = ids.pop(0)
+            c.execute('update items set name=?,grp=?,khu=?,sizes=?,topping=? where id=?', v + (iid,))
+        else:
+            iid = c.execute('insert into items(name,grp,khu,sizes,topping) values(?,?,?,?,?)', v).lastrowid
+        if x.get('data'):  # tệp không có ảnh thì giữ ảnh sẵn có của món
+            c.execute('update items set photo=? where id=?', (ghi_anh(iid, x['data']), iid))
+    bo = [i for ids in co.values() for i in ids]
+    if not d.get('thu'):
+        c.executemany('update items set active=0 where id=?', [(i,) for i in bo])
+        if 'opts' in m:  # trong tệp ghi theo tên món, vì số thứ tự món ở mỗi máy có thể khác
+            ids = {(r['topping'], r['name'].casefold()): r['id'] for r in rows(c, 'select id, name, topping from items where active=1')}
+            tim = {k.casefold(): v for (_, k), v in ids.items()}
+            c.execute('delete from opts')
+            for o in m['opts']:
+                a_opt_save(c, {'name': o['name'], 'min': o['min'], 'max': o['max'], 'grps': o['grps'],
+                               'picks': [ids[1, n.casefold()] for n in o['picks'] if (1, n.casefold()) in ids],
+                               'items': [tim[n.casefold()] for n in o['items'] if n.casefold() in tim]})
+                if o.get('loai') in LOAI:
+                    c.execute('update opts set loai=?, md=? where id=(select max(id) from opts)',
+                              (o['loai'], ids.get((1, str(o.get('md') or '').casefold()), 0)))
+            luu_nhom(c, m.get('nhom') or {})
+    return {'them': them, 'sua': sua, 'bo': len(bo)}
+
+
+def a_nhom_save(c, d):
+    luu_nhom(c, d)
+
+
+def a_nhom_doi(c, d):
+    """Đổi tên nhóm ở mọi nơi; trùng nhóm đã có thì gộp lại."""
+    a, b = text(d, 'tu'), text(d, 'den')
+    if not b:
+        raise E('Hãy nhập tên nhóm')
+    c.execute('update items set grp=? where grp=?', (b, a))
+    n = nhom(c)
+    luu_nhom(c, {k: [b if x == a else x for x in v] for k, v in n.items()})
+    for o in rows(c, 'select id, grps from opts'):
+        g = [b if x == a else x for x in json.loads(o['grps'])]
+        c.execute('update opts set grps=? where id=?', (json.dumps(list(dict.fromkeys(g)), ensure_ascii=False), o['id']))
+
+
+def a_opt_save(c, d):
+    name, lo, hi = text(d, 'name'), money(d.get('min'), 'Ít nhất'), money(d.get('max'), 'Nhiều nhất')
+    picks, items = ([int(i) for i in d.get(k) or []] for k in ('picks', 'items'))
+    grps = [str(g) for g in d.get('grps') or []]
+    if not name or not picks:
+        raise E('Hãy nhập tên và chọn ít nhất một mục')
+    if not items and not grps:
+        raise E('Hãy chọn nhóm hoặc món được áp dụng')
+    if hi and lo > hi or lo > len(picks):
+        raise E('Số mục phải chọn không hợp lệ')
+    v = (name, json.dumps(picks), json.dumps(items), json.dumps(grps, ensure_ascii=False), lo, hi)
+    if d.get('id'):
+        c.execute('update opts set name=?,picks=?,items=?,grps=?,min=?,max=? where id=?', v + (d['id'],))
     else:
-        c.execute('insert into items(name,grp,khu,sizes,topping) values(?,?,?,?,?)', v)
+        c.execute('insert into opts(name,picks,items,grps,min,max) values(?,?,?,?,?,?)', v)
+
+
+def a_muc_save(c, d):
+    """Mức đường, mức đá chỉnh trong Cài đặt. Mỗi mức là một topping 0đ nên tự lên phiếu chế biến và tem."""
+    loai = d.get('loai')
+    if loai not in LOAI:
+        raise E('Thao tác không hợp lệ')
+    ten, grps = LOAI[loai], [str(g) for g in d.get('grps') or []]
+    o = next((r for r in rows(c, 'select * from opts order by loai desc, id') if r['loai'] == loai or
+              (not r['loai'] and r['name'].strip().casefold() == ten.casefold())), None)
+    cu = json.loads(o['picks']) if o else []
+    L, md = [], 0
+    for m in d.get('muc') or []:
+        t = re.sub(r'\s+', ' ', str(m)).strip()[:40]
+        if re.match(r'^\d{1,3}$', t):
+            t += '%'
+        if t and not re.search(r'(?<!\w)%s(?!\w)' % ten, t, re.I):
+            t += ' ' + ten.lower()  # "50%" thành "50% đường" để trên tem không lẫn với đá
+        if t and t.casefold() not in [x.casefold() for x in L]:
+            L.append(t)
+            if str(m).strip() and str(m).strip() == text(d, 'md'):
+                md = len(L)
+    if L and not (grps or (o and json.loads(o['items']))):
+        raise E('%s: hãy chọn nhóm món được áp dụng' % ten)
+    picks = []
+    for t in L:
+        co = [r for r in rows(c, 'select id, name, active, sizes from items where topping=1 order by active desc, id')
+              if r['name'].casefold() == t.casefold() and not json.loads(r['sizes'])[0]['p']]
+        co.sort(key=lambda r: r['id'] not in cu)
+        if co:
+            c.execute('update items set name=?, active=1, out=0 where id=?', (t, co[0]['id']))
+        picks.append(co[0]['id'] if co else c.execute(
+            "insert into items(name,grp,khu,sizes,topping) values(?,'Topping','pc',?,1)", (t, json.dumps([{'n': '', 'p': 0}]))).lastrowid)
+    v = (json.dumps(picks), json.dumps(grps, ensure_ascii=False), 1 if d.get('bat_buoc') and picks else 0, picks[md - 1] if md else 0)
+    if not picks:
+        c.execute('delete from opts where id=?', (o['id'] if o else 0,))
+    elif o:
+        c.execute('update opts set picks=?, grps=?, min=?, max=1, md=?, loai=? where id=?', v + (loai, o['id']))
+    else:
+        c.execute('insert into opts(name,picks,grps,min,max,md,loai) values(?,?,?,?,1,?,?)', (ten,) + v + (loai,))
+    dung = {i for r in rows(c, 'select picks from opts') for i in json.loads(r['picks'])}
+    for i in set(cu) - dung:  # mức đã bỏ thì cất đi, khôi phục được ở Món đã bỏ
+        r = one(c, 'select sizes from items where id=?', (i,))
+        if r and not json.loads(r['sizes'])[0]['p']:
+            c.execute('update items set active=0 where id=?', (i,))
+
+
+def a_opt_delete(c, d):
+    c.execute('delete from opts where id=?', (d.get('id'),))
+
+
+def a_items_delete(c, d):
+    c.executemany('update items set active=0 where id=?', [(int(i),) for i in d.get('ids') or []])
+
+
+def a_items_removed(c, d):
+    out = rows(c, 'select * from items where active=0 order by name')
+    for x in out:
+        x['sizes'] = json.loads(x['sizes'])
+    return out
+
+
+def a_item_restore(c, d):
+    c.execute('update items set active=1, out=0 where id=?', (d.get('id'),))
+
+
+def a_items_set(c, d):
+    """Đổi nhóm hoặc nơi làm cho nhiều món một lúc."""
+    ids = [int(i) for i in d.get('ids') or []]
+    if not ids:
+        raise E('Chưa chọn món nào')
+    if 'grp' in d:
+        if not text(d, 'grp'):
+            raise E('Hãy nhập tên nhóm')
+        col, v = 'grp', text(d, 'grp')
+    else:
+        col, v = 'khu', d.get('khu')
+        if v not in KHU + ('',):
+            raise E('Nơi làm không hợp lệ')
+    c.executemany('update items set %s=? where id=?' % col, [(v, i) for i in ids])
 
 
 def a_item_out(c, d):
@@ -558,16 +1013,16 @@ def a_items_import(c, d):
 
 
 def a_table_save(c, d):
-    name, area = text(d, 'name'), text(d, 'area') or 'Nhà'
+    name = text(d, 'name')
     if not name:
         raise E('Hãy nhập tên bàn')
     if one(c, 'select 1 x from tables where active=1 and name=? and id<>?', (name, d.get('id') or 0)):
         raise E('Đã có "%s"' % name)
     if d.get('id'):
-        c.execute('update tables set name=?, area=? where id=?', (name, area, d['id']))
+        c.execute('update tables set name=? where id=?', (name, d['id']))
         c.execute("update orders set label=? where table_id=? and status='open'", (name, d['id']))
     else:
-        c.execute('insert into tables(name,area) values(?,?)', (name, area))
+        c.execute('insert into tables(name) values(?)', (name,))
 
 
 def a_tables_add(c, d):
@@ -575,7 +1030,7 @@ def a_tables_add(c, d):
     if not 1 <= a <= b or b - a >= 100:
         raise E('Số bàn không hợp lệ (mỗi lần tối đa 100 bàn)')
     for i in range(a, b + 1):
-        a_table_save(c, {'name': 'Bàn %d' % i, 'area': d.get('area')})
+        a_table_save(c, {'name': 'Bàn %d' % i})
 
 
 def a_table_delete(c, d):
@@ -617,6 +1072,19 @@ def win_printers():
     if not enum(6, None, 4, buf, need, ctypes.byref(need), ctypes.byref(n)):
         return []
     return sorted(x.name for x in ctypes.cast(buf, ctypes.POINTER(Info4 * n.value)).contents) if n.value else []
+
+
+DS_MAY = [0, []]  # danh sách máy in nhớ tạm 30 giây, vì mỗi thao tác bán hàng đều hỏi
+
+
+def may_tem(c):
+    """Tên máy in tem đang dùng, trống là không in."""
+    v = setting(c, 'prn_tem')
+    if v:
+        return '' if v == '-' else v
+    if time.time() - DS_MAY[0] > 30:
+        DS_MAY[:] = [time.time(), win_printers()]
+    return next((x for x in DS_MAY[1] if x.casefold() == MAY_TEM.casefold()), '')
 
 
 def win_print(name, raw):
@@ -673,11 +1141,389 @@ def a_printers(c, d):
     return win_printers()
 
 
+# ------------------------------------------------------------ mã PIN chủ quán
+PHIEN, SAI = {}, [0, 0]  # phiên đã mở khóa {mã: hết hạn}; [số lần sai, khóa tới lúc]
+KHOA = {'void', 'report', 'shifts', 'item_save', 'item_photo', 'items_set', 'item_delete', 'items_delete', 'item_restore',
+        'items_import', 'menu_import', 'opt_save', 'opt_delete', 'muc_save', 'nhom_save', 'nhom_doi', 'table_save', 'tables_add',
+        'table_delete', 'settings', 'backup', 'autostart', 'pin_set', 'update'}
+
+
+class Khoa(E):
+    """Việc này cần mã PIN chủ quán."""
+
+
+def co_pin(c):
+    r = one(c, "select value from settings where key='pin'")
+    return r['value'] if r else ''
+
+
+def bam(pin, muoi):
+    return hashlib.pbkdf2_hmac('sha256', pin.encode(), muoi.encode(), 100000).hex()
+
+
+def da_mo(c, tok):
+    if not co_pin(c):
+        return True
+    if PHIEN.get(tok or '', 0) < time.time():
+        return False
+    PHIEN[tok] = time.time() + 600  # 10 phút không dùng thì tự khóa
+    return True
+
+
+def can_pin(c, act, d):
+    if act == 'line_set':  # giảm hoặc hủy món đã báo chế biến
+        L = [one(c, 'select sent from lines where id=?', (i,)) for i in d.get('ids') or [d.get('id')]]
+        return any(x and money(d.get('qty')) < x['sent'] for x in L)
+    if act == 'bill':
+        o, s = one(c, 'select shift_id from orders where id=?', (d.get('id'),)), open_shift(c)
+        return bool(o) and (not s or o['shift_id'] != s['id'])
+    if act == 'shift_open':
+        return bool(setting(c, 'ql_url'))
+    return act in KHOA or (act == 'discount' and money(d.get('value')) > 0)
+
+
+def phien_moi():
+    t = secrets.token_hex(16)
+    PHIEN[t] = time.time() + 600
+    return t
+
+
+def a_unlock(c, d):
+    if SAI[1] > time.time():
+        raise E('Nhập sai nhiều lần. Thử lại sau %d giây.' % (SAI[1] - time.time() + 1))
+    v = co_pin(c)
+    if v and not secrets.compare_digest(bam(text(d, 'pin'), v.split('$')[0]), v.split('$')[1]):
+        SAI[0] += 1
+        if SAI[0] >= 5:
+            SAI[0], SAI[1] = 0, time.time() + 60
+        raise E('Sai mã PIN')
+    SAI[0] = 0
+    return phien_moi()
+
+
+def a_lock(c, d):
+    PHIEN.pop(text(d, 'phien'), None)
+
+
+def a_pin_set(c, d):
+    p = text(d, 'pin')
+    if p and not re.match(r'^\d{4,8}$', p):
+        raise E('Mã PIN gồm 4 đến 8 chữ số')
+    PHIEN.clear()
+    muoi = secrets.token_hex(8)
+    c.execute("insert or replace into settings values('pin',?)", (muoi + '$' + bam(p, muoi) if p else '',))
+    return phien_moi()
+
+
+# ------------------------------------------------------------ tem dán cốc
+def in_tem(d):
+    """In tem qua driver Windows nên máy in tem hãng nào cũng được. Mỗi tem là ảnh đen trắng 8 điểm/mm, 1 bit/điểm."""
+    with LOCK:
+        c = connect()
+        ten, rong, cao = text(d, 'to') or may_tem(c), int(setting(c, 'tem_w')), int(setting(c, 'tem_h'))
+        c.close()
+    rong, cao = int(d.get('w') or rong), int(d.get('h') or cao)
+    try:
+        trang = [base64.b64decode(x, validate=True) for x in d.get('data') or []]
+    except (ValueError, TypeError):
+        trang = []
+    if not trang or len(trang) > 200 or any(len(t) != rong * cao * 8 for t in trang):
+        raise E('Dữ liệu tem không hợp lệ')
+    if ten not in win_printers():
+        raise E('Máy này chưa cài máy in tem "%s" trong Windows.' % ten)
+    import ctypes
+    from ctypes import wintypes as w
+
+    class Doc(ctypes.Structure):
+        _fields_ = [('size', ctypes.c_int), ('name', w.LPCWSTR), ('out', w.LPCWSTR), ('type', w.LPCWSTR), ('flag', w.DWORD)]
+
+    class Bmi(ctypes.Structure):
+        _fields_ = [('size', w.DWORD), ('w', w.LONG), ('h', w.LONG), ('planes', w.WORD), ('bits', w.WORD), ('comp', w.DWORD),
+                    ('img', w.DWORD), ('xp', w.LONG), ('yp', w.LONG), ('used', w.DWORD), ('imp', w.DWORD), ('pal', w.DWORD * 2)]
+    g = ctypes.WinDLL('gdi32')
+    g.CreateDCW.argtypes, g.CreateDCW.restype = [w.LPCWSTR, w.LPCWSTR, w.LPCWSTR, ctypes.c_void_p], w.HDC
+    g.StartDocW.argtypes = [w.HDC, ctypes.POINTER(Doc)]
+    g.GetDeviceCaps.argtypes = [w.HDC, ctypes.c_int]
+    g.StretchDIBits.argtypes = [w.HDC] + [ctypes.c_int] * 8 + [ctypes.c_char_p, ctypes.POINTER(Bmi), w.UINT, w.DWORD]
+    for f in (g.StartPage, g.EndPage, g.EndDoc, g.AbortDoc, g.DeleteDC):
+        f.argtypes = [w.HDC]
+    dc = g.CreateDCW('WINSPOOL', ten, None, None)
+    if not dc:
+        raise E('Không mở được máy in tem "%s".' % ten)
+    try:
+        px, py = rong * 8, cao * 8
+        dw, dh = (round(mm * g.GetDeviceCaps(dc, k) / 25.4) for mm, k in ((rong, 88), (cao, 90)))
+        ti = min(1, g.GetDeviceCaps(dc, 8) / dw, g.GetDeviceCaps(dc, 10) / dh)  # vùng in nhỏ hơn tem thì thu lại cho vừa
+        b = Bmi(40, px, -py, 1, 1, 0, 0, 0, 0, 2, 0, (w.DWORD * 2)(0xFFFFFF, 0))
+        if g.StartDocW(dc, ctypes.byref(Doc(ctypes.sizeof(Doc), 'Tem An Coffee', os.environ.get('POS_TEM_RA'), None, 0))) <= 0:
+            raise E('Máy in tem "%s" không nhận lệnh in.' % ten)
+        dem = -(-rong // 4) * 4  # mỗi dòng ảnh phải tròn 4 byte
+        for t in trang:
+            anh = b''.join(t[i:i + rong].ljust(dem, b'\0') for i in range(0, len(t), rong))
+            if g.StartPage(dc) <= 0 or not g.StretchDIBits(dc, 0, 0, int(dw * ti), int(dh * ti), 0, 0, px, py, anh, ctypes.byref(b), 0, 0xCC0020) \
+                    or g.EndPage(dc) <= 0:
+                g.AbortDoc(dc)
+                raise E('Gửi tem tới "%s" bị lỗi.' % ten)
+        g.EndDoc(dc)
+    finally:
+        g.DeleteDC(dc)
+
+
+# ------------------------------------------------------------ báo hủy món về điện thoại chủ quán
+def kenh(v):
+    v = str(v or '').strip()
+    if not re.match(r'^[A-Za-z0-9_-]{8,64}$', v):
+        raise E('Tên kênh ntfy gồm 8 đến 64 chữ không dấu, số, gạch ngang. Đừng đặt tên dễ đoán vì ai biết tên kênh cũng đọc được.')
+    return v
+
+
+def ctx_ssl():
+    """Luôn kiểm tra chứng chỉ; kèm sẵn chứng chỉ gốc vì Windows 7 cũ hay bị thiếu."""
+    ctx = ssl.create_default_context()
+    try:
+        ctx.load_verify_locations(os.path.join(BASE, 'chung-chi.pem'))
+    except (OSError, ssl.SSLError):
+        pass
+    return ctx
+
+
+def gui_bao(k, tieu_de, noi_dung):
+    b = json.dumps({'topic': k, 'title': tieu_de, 'message': noi_dung, 'priority': 4}).encode()
+    rq = urllib.request.Request(NTFY, b, {'Content-Type': 'application/json', 'User-Agent': 'pos'})
+    with urllib.request.urlopen(rq, timeout=10, context=ctx_ssl() if NTFY.startswith('https') else None) as r:
+        r.read()
+
+
+def bao_thu(d):
+    try:
+        gui_bao(kenh(d.get('kenh')), 'Báo thử từ máy bán hàng', 'Điện thoại đã nhận được. Khi có món bị hủy, tin sẽ ghi món, bàn, giờ hủy và lý do.')
+    except (OSError, ValueError):
+        raise E('Chưa gửi được. Kiểm tra máy này có Internet không rồi thử lại.')
+
+
+def bao_huy():
+    """Gửi các món hủy đang chờ báo. Mất mạng thì để lại, lần sau gửi tiếp trong vòng 24 giờ."""
+    with LOCK:
+        c = connect()
+        k, s = setting(c, 'bao_huy') == '1' and setting(c, 'bao_kenh'), open_shift(c)
+        L = rows(c, "select * from cancels where bao='' and ts>=? order by id limit 50",
+                 ((datetime.datetime.now() - datetime.timedelta(hours=24)).strftime('%Y-%m-%d %H:%M:%S'),)) if k else []
+        c.close()
+    for x in L:
+        gui_bao(k, 'Hủy %d %s · %s' % (x['qty'], x['name'], x['label']), 'Lúc %s ngày %s/%s.\nLý do: %s\nTrị giá: %sđ%s' % (
+            x['ts'][11:16], x['ts'][8:10], x['ts'][5:7], x['reason'], '{:,}'.format(x['amount']), '\nCa: ' + s['who'] if s else ''))
+        with LOCK:
+            c = connect()
+            with c:
+                c.execute('update cancels set bao=? where id=?', (now(), x['id']))
+            c.close()
+
+
+def bao_nen():
+    ngay = today()
+    while True:
+        CO_BAO.wait(60)
+        CO_BAO.clear()
+        if today() != ngay:  # máy bật liên tục nhiều ngày thì vẫn có bản sao lưu mỗi ngày
+            ngay = today()
+            try:
+                with LOCK:
+                    auto_backup()
+            except Exception as e:  # noqa
+                print('Không sao lưu tự động được:', e, flush=True)
+        try:
+            bao_huy()
+        except Exception as e:  # noqa
+            print('Chưa báo được món hủy, sẽ gửi lại:', e, flush=True)
+
+
+# ------------------------------------------------------------ gửi két sang app quản lý quán
+def clean_url(v):
+    m = re.match(r'^(?:https?://)?([\w.-]+)(?::(\d{2,5}))?/?$', str(v).strip())
+    if not m:
+        raise E('Địa chỉ app quản lý quán chưa đúng, ví dụ: 192.168.1.20:8080')
+    if m.group(1) != 'localhost':
+        clean_printer(m.group(1))
+        try:
+            ipaddress.IPv4Address(m.group(1))
+        except ValueError:
+            raise E('Hãy ghi địa chỉ IP của laptop, ví dụ: 192.168.1.20:8080')
+    return 'http://%s:%s' % (m.group(1), m.group(2) or 8080)
+
+
+class MatNoi(E):
+    """Không nối được app quản lý quán."""
+
+
+def ql_goi(duong, d=None, url='', cho=8):
+    if not url:
+        with LOCK:
+            c = connect()
+            url = setting(c, 'ql_url')
+            c.close()
+    if not url:
+        raise E('Chưa nhập địa chỉ app quản lý quán trong Cài đặt')
+    rq = urllib.request.Request(url + duong, json.dumps(d).encode() if d is not None else None, {'Content-Type': 'application/json'})
+    try:
+        with urllib.request.build_opener(urllib.request.ProxyHandler({})).open(rq, timeout=cho) as f:
+            r = json.loads(f.read().decode('utf-8'))
+    except (OSError, ValueError):
+        raise MatNoi('Không nối được app quản lý quán. Kiểm tra laptop đã bật và cùng mạng Wi-Fi quán.')
+    if r.get('error') or r.get('ok') is False:
+        raise E('App quản lý quán báo: %s' % (r.get('error') or 'không nhận'))
+    return r
+
+
+def ql_ten(d):
+    return [{'id': x['id'], 'name': x['name'], 'pin': x['hasPin']} for x in
+            ql_goi('/api/staff/public', url=clean_url(d['url']) if d.get('url') else '')['staff']]
+
+
+NV_SAI = {}  # mã nhân viên: [số lần sai, khóa tới lúc], khi kiểm PIN đã nhớ lúc không nối được laptop
+
+
+def nv_ds(d):
+    """Danh sách nhân viên để mở ca. Nối được app quản lý thì cập nhật danh sách nhớ trong máy, không thì dùng danh sách nhớ."""
+    try:
+        L = [{'id': x['id'], 'name': x['name'], 'pin': x['hasPin']} for x in ql_goi('/api/staff/public', cho=3)['staff']]
+    except MatNoi:
+        with LOCK:
+            c = connect()
+            L = rows(c, 'select id, name from nv order by name')
+            c.close()
+        return {'ds': [dict(x, pin=True) for x in L], 'mat_noi': True}
+    co = [x['id'] for x in L if x['pin']]
+    with LOCK:  # người đã nghỉ hoặc bị xóa PIN bên app quản lý thì quên luôn PIN đã nhớ
+        c = connect()
+        with c:
+            c.execute('delete from nv where id not in (%s)' % ','.join('?' * len(co)), co)
+            for x in L:
+                c.execute('update nv set name=? where id=?', (x['name'], x['id']))
+        c.close()
+    return {'ds': L, 'mat_noi': False}
+
+
+def nv_kiem(i, pin):
+    """Kiểm tên + PIN chấm công, trả về tên. Hỏi app quản lý trước, không nối được thì so với PIN đã nhớ."""
+    try:
+        r = ql_goi('/api/staff/login', {'id': i, 'pin': pin}, cho=3)
+    except MatNoi:
+        with LOCK:
+            c = connect()
+            x = one(c, 'select * from nv where id=?', (i,))
+            c.close()
+        if not x:
+            raise E('Không nối được app quản lý quán, và người này chưa đăng nhập lần nào trên máy này. Hãy bật laptop, hoặc nhờ chủ quán mở ca.')
+        sai = NV_SAI.setdefault(i, [0, 0])
+        if sai[1] > time.time():
+            raise E('Nhập sai nhiều lần. Thử lại sau %d giây.' % (sai[1] - time.time() + 1))
+        if not secrets.compare_digest(bam(pin, x['muoi']), x['bam']):
+            sai[0] += 1
+            if sai[0] >= 5:
+                sai[:] = [0, time.time() + 60]
+            raise E('Sai mã PIN')
+        sai[0] = 0
+        return x['name']
+    except E as e:
+        if 'Không tìm thấy' in str(e):
+            with LOCK:
+                c = connect()
+                with c:
+                    c.execute('delete from nv where id=?', (i,))
+                c.close()
+        raise
+    try:  # POS chỉ cần biết PIN đúng, không giữ phiên bên app quản lý
+        ql_goi('/api/staff/logout', {'tok': r.get('tok')}, cho=3)
+    except E:
+        pass
+    muoi = secrets.token_hex(8)
+    with LOCK:
+        c = connect()
+        with c:
+            c.execute('insert or replace into nv(id, name, muoi, bam) values(?,?,?,?)', (i, r['name'], muoi, bam(pin, muoi)))
+        c.close()
+    return r['name']
+
+
+def nv_vao(d):
+    """Nhân viên chọn tên, nhập PIN chấm công để mở ca, hoặc nhận quầy giữa ca (đổi người)."""
+    i, pin, dau = money(d.get('id'), 'Nhân viên'), text(d, 'pin'), money(d.get('start'), 'Tiền đầu ca')
+    if not i or not pin:
+        raise E('Hãy chọn tên và nhập mã PIN')
+    with LOCK:
+        c = connect()
+        s = open_shift(c)
+        c.close()
+    if d.get('mo_ca') and s:
+        raise E('Đang có ca mở')
+    if not d.get('mo_ca') and not s:
+        raise E('Chưa mở ca')
+    ten = nv_kiem(i, pin)
+    with LOCK:
+        c = connect()
+        try:
+            with c:
+                s = open_shift(c)
+                if d.get('mo_ca'):
+                    if s:
+                        raise E('Đang có ca mở')
+                    c.execute('insert into shifts(who,opened,day,start,dang) values(?,?,?,?,?)', (ten, now(), today(), dau, ten))
+                elif s:
+                    c.execute('update shifts set dang=? where id=?', (ten, s['id']))
+                else:
+                    raise E('Chưa mở ca')
+        finally:
+            c.close()
+    return ten
+
+
+def ql_gui(d):
+    """Gửi ca đã chốt thành một báo cáo Két tiền, như nhân viên tự điền trên điện thoại."""
+    with LOCK:
+        c = connect()
+        s = one(c, 'select * from shifts where id=? and closed is not null', (d.get('id'),))
+        c.close()
+    if not s or s['ql']:
+        raise E('Ca này đã gửi rồi' if s else 'Không tìm thấy ca')
+    u = json.loads(s['summary'])
+    tok = ql_goi('/api/staff/login', {'id': d.get('nv'), 'pin': text(d, 'pin')})
+    ten, tok = tok['name'], tok['tok']
+    # Lần trước đã tới nơi nhưng mất mạng giữa chừng thì không gửi trùng
+    if not any(x['staff_name'] == ten and x['created'] >= s['closed'] for x in ql_goi('/api/staff/ket', {'tok': tok})['today']):
+        chi = '; '.join(m['note'] for m in u['moves'] if m['kind'] == 'chi')
+        ghi = [s['note'], 'Từ máy bán hàng, ca %s %s' % (s['who'], s['opened'][8:10] + '/' + s['opened'][5:7] + ' ' + s['opened'][11:16])]
+        if u['thu']:
+            ghi.insert(0, 'Tiền đầu ca gồm %s thu thêm: %s' % ('{:,}'.format(u['thu']), '; '.join(m['note'] for m in u['moves'] if m['kind'] == 'thu')))
+        ql_goi('/api/staff/ket/submit', {
+            'tok': tok, 'dau': u['start'] + u['thu'], 'doanh_thu': u['total'], 'ck': u['bank'] + u['card'], 'chi': u['chi'],
+            'chi_note': chi[:120], 'dem': s['counted'], 'de_lai': money(d.get('de_lai'), 'Tiền để lại két'), 'giao': text(d, 'giao')[:40],
+            'note': '. '.join(x for x in ghi if x)[:300], 'photos': [d.get('anh')]})
+    with LOCK:
+        c = connect()
+        with c:
+            c.execute('update shifts set ql=? where id=?', (now() + ' ' + ten, s['id']))
+        c.close()
+    return ten
+
+
 def a_settings(c, d):
     d = dict(d)
     for k in d:
         if k.startswith('prn_'):
             d[k] = clean_printer(d[k])
+    if d.get('ql_url'):
+        d['ql_url'] = clean_url(d['ql_url'])
+    if 'so_mv' in d and not 1 <= money(d['so_mv'], 'Số ô mang về') <= 30:
+        raise E('Số ô mang về phải từ 1 đến 30')
+    if 'qr_stk' in d:
+        d['qr_stk'] = re.sub(r'[\s.-]', '', text(d, 'qr_stk'))
+    if d.get('qr_bat') == '1' and not (re.match(r'^\d{6}$', text(d, 'qr_bin')) and re.match(r'^[A-Za-z0-9]{4,19}$', d.get('qr_stk') or '')):
+        raise E('Mã QR chuyển khoản: hãy chọn ngân hàng và nhập đúng số tài khoản')
+    if d.get('bao_huy') == '1' or d.get('bao_kenh'):
+        kenh(d.get('bao_kenh'))
+    for k in ('tem_w', 'tem_h'):
+        if k in d and not 15 <= money(d[k], 'Cỡ tem') <= 110:
+            raise E('Cỡ tem phải từ 15 đến 110 mm')
     for k in DEFAULTS:
         if k in d:
             c.execute('update settings set value=? where key=?', (text(d, k), k))
@@ -725,14 +1571,9 @@ def a_backup(c, d):
 
 # ------------------------------------------------------------ cập nhật phần mềm
 def tai(ten):
-    """Tải một tệp từ kho. Luôn kiểm tra chứng chỉ; kèm sẵn chứng chỉ gốc vì Windows 7 cũ hay bị thiếu."""
-    ctx = ssl.create_default_context()
+    """Tải một tệp từ kho."""
     try:
-        ctx.load_verify_locations(os.path.join(BASE, 'chung-chi.pem'))
-    except (OSError, ssl.SSLError):
-        pass
-    try:
-        with urllib.request.urlopen(urllib.request.Request(NGUON + ten, headers={'User-Agent': 'pos'}), timeout=20, context=ctx) as r:
+        with urllib.request.urlopen(urllib.request.Request(NGUON + ten, headers={'User-Agent': 'pos'}), timeout=20, context=ctx_ssl()) as r:
             b = r.read(5000001)
     except (OSError, ValueError) as e:
         if 'CERTIFICATE' in str(e):
@@ -818,12 +1659,12 @@ class Handler(BaseHTTPRequestHandler):
     def log_message(self, *args):
         pass
 
-    def reply(self, code, body, ctype='text/plain; charset=utf-8'):
+    def reply(self, code, body, ctype='text/plain; charset=utf-8', cache='no-store'):
         b = body if isinstance(body, bytes) else body.encode('utf-8')
         self.send_response(code)
         self.send_header('Content-Type', ctype)
         self.send_header('Content-Length', str(len(b)))
-        self.send_header('Cache-Control', 'no-store')
+        self.send_header('Cache-Control', cache)
         self.end_headers()
         self.wfile.write(b)
 
@@ -831,6 +1672,10 @@ class Handler(BaseHTTPRequestHandler):
         return (self.headers.get('Host') or '').split(':')[0] in ('localhost', '127.0.0.1')
 
     def do_GET(self):
+        m = re.match(r'^/anh/(\d+-[0-9a-f]{12}\.jpg)$', self.path)
+        if m and self.host_ok() and os.path.isfile(os.path.join(ANH, m.group(1))):
+            with open(os.path.join(ANH, m.group(1)), 'rb') as f:
+                return self.reply(200, f.read(), 'image/jpeg', 'max-age=31536000, immutable')
         if not self.host_ok() or self.path.split('?')[0] not in ('/', '/index.html'):
             return self.reply(404, 'Not found')
         with open(os.path.join(BASE, 'index.html'), 'rb') as f:
@@ -848,7 +1693,16 @@ class Handler(BaseHTTPRequestHandler):
                 return self.reply(200, '{"ok": true}', 'application/json; charset=utf-8')
             if req.get('action') == 'update_check':
                 return self.reply(200, json.dumps({'ok': True, 'res': ban_moi()}), 'application/json; charset=utf-8')
+            NGOAI = {'tem': in_tem, 'ql_ten': ql_ten, 'ql_gui': ql_gui, 'bao_thu': bao_thu, 'nv_ds': nv_ds, 'nv_vao': nv_vao}  # chạy ngoài LOCK vì có thể chậm
+            if req.get('action') in NGOAI:
+                return self.reply(200, json.dumps({'ok': True, 'res': NGOAI[req['action']](req.get('data') or {})}), 'application/json; charset=utf-8')
             if req.get('action') == 'update':
+                with LOCK:
+                    c = connect()
+                    mo = da_mo(c, req.get('tok'))
+                    c.close()
+                if not mo:
+                    raise Khoa('Cần mã PIN chủ quán')
                 if not CAP_NHAT.acquire(blocking=False):
                     raise E('Đang cập nhật, hãy chờ một chút')
                 try:
@@ -864,13 +1718,21 @@ class Handler(BaseHTTPRequestHandler):
             with LOCK:
                 c = connect()
                 try:
+                    d, mo = dict(req.get('data') or {}), da_mo(c, req.get('tok'))
+                    d.pop('_khoa', None)
+                    if not mo:
+                        if can_pin(c, req['action'], d):
+                            raise Khoa('Cần mã PIN chủ quán')
+                        d['_khoa'] = True
                     with c:
-                        res = fn(c, req.get('data') or {})
-                    out = {'ok': True, 'res': res, 'state': state(c)}
+                        res = fn(c, d)
+                    if req['action'] in ('unlock', 'pin_set'):
+                        mo = True
+                    out = {'ok': True, 'res': res, 'state': dict(state(c), pin=bool(co_pin(c)), mo=mo and req['action'] != 'lock')}
                 finally:
                     c.close()
         except E as e:
-            out = {'ok': False, 'error': str(e)}
+            out = {'ok': False, 'error': str(e), 'khoa': isinstance(e, Khoa)}
         except Exception as e:  # noqa
             traceback.print_exc()
             out = {'ok': False, 'error': 'Lỗi hệ thống: %s' % e}
@@ -901,6 +1763,12 @@ def main():
         pass
     if '--kiem-tra' in sys.argv:
         return kiem_tra()
+    if '--xoa-pin' in sys.argv:
+        init_db()
+        c = connect()
+        with c:
+            c.execute("delete from settings where key='pin'")
+        return print('Đã xóa mã PIN chủ quán.')
     url, show = 'http://localhost:%d' % PORT, '--no-browser' not in sys.argv
     try:
         srv = Server((HOST, PORT), Handler)
@@ -914,6 +1782,7 @@ def main():
         auto_backup()
     except Exception as e:  # noqa
         print('Không sao lưu tự động được:', e)
+    threading.Thread(target=bao_nen, daemon=True).start()
     print('An Coffee · Bán hàng đang chạy tại', url)
     print('Dữ liệu:', DB)
     print('GIỮ CỬA SỔ NÀY MỞ khi bán hàng. Đóng cửa sổ là tắt phần mềm.', flush=True)
