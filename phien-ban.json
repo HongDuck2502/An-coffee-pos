@@ -1,10 +1,10 @@
 {
- "version": "1.3",
- "note": "Bản 1.3: nhân viên mở ca bằng tên và mã PIN chấm công của app quản lý quán (nhớ PIN khi laptop tắt), đổi người giữa ca, hóa đơn ghi thu ngân, món hủy ghi người hủy. Gom món như phiếu bếp, sửa món bằng cách chạm, nút + − tròn, thanh toán từng phần, mỗi phần một kiểu, hóa đơn tách dòng topping, tách đơn ghi rõ kiểu. Sửa: hủy cả món đã báo không hỏi PIN, máy bật nhiều ngày không sao lưu, trang Hóa đơn và Báo cáo giữ ngày cũ qua đêm.",
+ "version": "1.3.1",
+ "note": "In tem qua mạng LAN: Cài đặt → Tem dán cốc → Máy in tem LAN, nhập IP máy in tem (ví dụ 192.168.1.200), không cần cài driver.",
  "files": {
-  "server.py": "d9c36452ab615b65d0b08c7655e0152fb1af7310193f39f1b405165f0c91a4ff",
-  "index.html": "3b2c1e292ee7eef12a9effbe5829fc61cc6323e97028ec65b1a3fdda54f37eb8",
-  "HUONG_DAN.md": "d3cb88d955aa9979fdfe9062fb6c61e1debd2a5b4a8ce7ecd18cd1fd688e5a37",
+  "server.py": "91605a6a7ba2f739572043a0a71761296c85215d410aba4eecb9c5769eefd053",
+  "index.html": "24a36c73d936cbc5cee1d918288f285b52af7f236b35cae5fefdd8dfd985776a",
+  "HUONG_DAN.md": "e373134afacb1381aff7ef7e05b15b81922cffe866a9635142d580710ebf3150",
   "chung-chi.pem": "09779d43b12d2d09cc5ccb8469580a2408693926d81ddab456bf9b9849930688"
  }
 }

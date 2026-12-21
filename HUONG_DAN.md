@@ -104,7 +104,9 @@ Vào **Cài đặt → In ấn**. Chọn máy in cho hóa đơn và cho từng k
 - Khu chế biến để trống thì in chung máy in hóa đơn.
 - In bị tràn hoặc thiếu mép phải: đổi khổ giấy sang *80 mm, máy 180 dpi* hoặc *58 mm*.
 
-**Tem dán cốc:** cài máy in tem vào Windows trước, chọn đúng cỡ giấy tem trong driver. Đặt tên máy in trong Windows là **MAYTEM** thì phần mềm tự dùng, tên khác thì chọn ở *Cài đặt → Tem dán cốc*. Cỡ tem có sẵn là 50 x 30 mm. Bấm *In thử* để xem. Tem in lúc báo chế biến, chỉ cho đơn mang về, mỗi cốc một tem.
+**Tem dán cốc qua mạng LAN:** máy in tem cắm dây mạng thì vào *Cài đặt → Tem dán cốc*, chọn *Máy in tem LAN, nhập IP…*, gõ IP máy in tem (ví dụ 192.168.1.200), bấm *In thử* rồi *Lưu cài đặt*. Không cần cài driver. Cỡ giấy lấy theo ô *Cỡ tem*.
+
+**Tem dán cốc qua USB:** cài máy in tem vào Windows trước, chọn đúng cỡ giấy tem trong driver. Đặt tên máy in trong Windows là **MAYTEM** thì phần mềm tự dùng, tên khác thì chọn ở *Cài đặt → Tem dán cốc*. Cỡ tem có sẵn là 50 x 30 mm. Bấm *In thử* để xem. Tem in lúc báo chế biến, chỉ cho đơn mang về, mỗi cốc một tem.
 
 Hóa đơn và phiếu chế biến dùng máy in nhiệt chuẩn ESC/POS, không in được ra máy A4.
 

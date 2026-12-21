@@ -33,7 +33,7 @@ ANH = os.path.join(DATA, 'anh')  # ảnh món, tên tệp lưu ở items.photo
 HOST = '127.0.0.1'  # chỉ chính máy này mở được
 PORT = int(os.environ.get('POS_PORT') or 8090)
 LOCK = threading.Lock()
-VERSION = '1.3'
+VERSION = '1.3.1'
 KHO = 'HongDuck2502/An-coffee-pos'  # kho GitHub chứa bản cập nhật, dạng 'tài-khoản/tên-kho'. Trống thì ẩn phần cập nhật
 NGUON = os.environ.get('POS_NGUON') or (KHO and 'https://raw.githubusercontent.com/%s/main/' % KHO)
 TEP = ('server.py', 'index.html', 'HUONG_DAN.md', 'chung-chi.pem')  # chỉ những tệp này được thay khi cập nhật
@@ -1229,6 +1229,8 @@ def in_tem(d):
         trang = []
     if not trang or len(trang) > 200 or any(len(t) != rong * cao * 8 for t in trang):
         raise E('Dữ liệu tem không hợp lệ')
+    if ten and ten.replace('.', '').isdigit():
+        return tem_lan(clean_printer(ten), trang, rong, cao)
     if ten not in win_printers():
         raise E('Máy này chưa cài máy in tem "%s" trong Windows.' % ten)
     import ctypes
@@ -1267,6 +1269,20 @@ def in_tem(d):
         g.EndDoc(dc)
     finally:
         g.DeleteDC(dc)
+
+
+def tem_lan(ip, trang, rong, cao):
+    """Máy in tem nối mạng LAN, cổng 9100, lệnh TSPL. Ảnh tem có bit 1 là chấm đen, còn TSPL thì bit 0 mới in đen nên phải đảo."""
+    out = [('SIZE %d mm,%d mm\r\nGAP 2 mm,0 mm\r\nDIRECTION 1\r\nREFERENCE 0,0\r\n' % (rong, cao)).encode()]
+    for t in trang:
+        out += [('CLS\r\nBITMAP 0,0,%d,%d,0,' % (rong, cao * 8)).encode(), bytes(b ^ 0xFF for b in t), b'\r\nPRINT 1,1\r\n']
+    try:
+        with socket.create_connection((ip, 9100), timeout=4) as k:
+            k.settimeout(20)
+            k.sendall(b''.join(out))
+            k.shutdown(socket.SHUT_WR)
+    except OSError:
+        raise E('Không in được tem ở máy in %s. Kiểm tra nguồn, giấy và dây mạng.' % ip)
 
 
 # ------------------------------------------------------------ báo hủy món về điện thoại chủ quán
