@@ -1,10 +1,10 @@
 {
- "version": "1.4.6",
- "note": "Chuông báo chế biến: laptop có loa kêu ting ting khi điện thoại báo chế biến (mở bằng file Chuong-laptop.bat).",
+ "version": "1.4.7",
+ "note": "Chép ảnh hóa đơn để gửi khách qua Zalo: tick Chép ảnh hóa đơn khi thanh toán (máy quầy chép sẵn, bấm Ctrl+V trong Zalo; điện thoại chạm giữ ảnh để sao chép), hoặc nút Chép ảnh ở trang Hóa đơn. Không lưu tệp vào máy.",
  "files": {
-  "server.py": "bf801ea117e509628524a7587ee3e6234bc350079c16ca2b2ca907ed670f3ce4",
-  "index.html": "71c12e757fa93dbb840eae2e6e2ecced017b58c1175cdc93e7a5c8e186ae5e71",
-  "HUONG_DAN.md": "0771040813d9c5179bbebfe3d3fc2940aa76916accfeec4ba16dce3b1cff8636",
+  "server.py": "8ef695141d0e84bd0b606d260a7c1ef06f43ece0c2a66764d6c440f18dd77c21",
+  "index.html": "6148d2f58d3e4a983d77333ee63d5e576467c3f91da5efe008b572f7910c6e29",
+  "HUONG_DAN.md": "eaae79744afa1b0d481a2973351174ab74fe0394416d189689090fb22f2e0b62",
   "chung-chi.pem": "09779d43b12d2d09cc5ccb8469580a2408693926d81ddab456bf9b9849930688"
  }
 }

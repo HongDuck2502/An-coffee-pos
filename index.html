@@ -242,6 +242,17 @@ function veAnh(h, W, css, cao) {
     g.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}"><foreignObject width="100%" height="100%"><div xmlns="http://www.w3.org/1999/xhtml"><style>${css}</style>${x}</div></foreignObject></svg>`);
   }));
 }
+// Ảnh hóa đơn để gửi khách qua Zalo, không lưu tệp. Máy quầy: chép thẳng vào bộ nhớ tạm (Ctrl+V trong Zalo).
+// Điện thoại vào bằng http nên trình duyệt không cho chép tự động: hiện ảnh để chạm giữ → Sao chép
+async function chepAnhBill(o, qr) {
+  try {
+    const c = await veAnh(pBill(o, 0, qr), 616, PCSS('576px', 24, 2) + 'section{padding:20px}');
+    if (!XA_MAY && window.isSecureContext && navigator.clipboard?.write && window.ClipboardItem) {
+      try { const b = await new Promise(x => c.toBlob(x, 'image/png')); await navigator.clipboard.write([new ClipboardItem({'image/png': b})]); return toast(`Đã chép ảnh ${o.code}: mở Zalo bấm Ctrl+V để gửi`); } catch (e) { /* không chép được thì hiện ảnh */ }
+    }
+    modal('Ảnh hóa đơn ' + (o.code || ''), `<p class="b" style="margin-top:0">${XA_MAY ? 'Chạm giữ vào ảnh → Sao chép, rồi dán vào Zalo.' : 'Bấm chuột phải vào ảnh → Sao chép hình ảnh, rồi dán vào Zalo.'}</p><img src="${c.toDataURL('image/png')}" alt="Hóa đơn ${esc(o.code)}" style="display:block;width:100%;border:1px solid var(--vien);border-radius:8px">`, []);
+  } catch (e) { console.error(e); toast('Không tạo được ảnh hóa đơn', 1); }
+}
 // Ảnh thành từng dòng 1 bit/điểm, 1 là đen
 function denTrang(c) { const W = c.width, H = c.height, d = c.getContext('2d').getImageData(0, 0, W, H).data, B = W / 8, out = new Uint8Array(B * H); for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const p = (y * W + x) * 4; if (d[p] * .3 + d[p + 1] * .59 + d[p + 2] * .11 < 150) out[y * B + (x >> 3)] |= 128 >> (x & 7); } return out; }
 const b64 = a => { let t = ''; for (const v of a) t += String.fromCharCode(v); return btoa(t); };
@@ -679,7 +690,7 @@ function tra() {
     <div class="ttp">${o.discount ? `<div class="kv"><span>Giảm giá${o.disc_type === '%' ? ` ${o.disc_value}%` : ''}</span><span id="tgg"></span></div>` : ''}<div class="kv to"><span>Khách phải trả</span><span id="tt2"></span></div><div class="g2" style="grid-template-columns:repeat(4,1fr);margin:12px 0" id="kk">${[['cash', 'Tiền mặt'], ['bank', 'Chuyển khoản'], ['mix', 'Kết hợp'], ['no', 'Ghi nợ']].map(x => `<button type="button" data-k="${x[0]}" style="padding:6px">${x[1]}</button>`).join('')}</div>
     <div id="mx" class="g2"><label class="f"><span>Chuyển khoản</span><input id="bk" class="tien" inputmode="numeric"></label></div>
     <div id="kc"><label class="f"><span>Khách ghi nợ</span><input id="kq" placeholder="Tìm tên hoặc số điện thoại" autocomplete="off"></label><div class="chips khc" id="kl" style="max-height:230px"></div><p class="moi" id="kn" style="margin:4px 0 8px"></p></div>
-    <div id="cs"><label class="f"><span>Tiền mặt khách đưa <span id="can"></span></span><input id="gv" class="tien" inputmode="numeric" autofocus style="font-size:22px;font-weight:700"></label><div class="chips" id="nh"></div><div class="kv b"><span>Trả lại khách</span><span id="tl"></span></div></div><div id="nk"></div><p style="margin:6px 0"><label style="display:inline-flex;align-items:center;gap:8px;min-height:44px"><input type="checkbox" id="in" style="width:22px;height:22px" ${localStorage.pos_in === '0' ? '' : 'checked'}> In hóa đơn</label>${coQR() ? `<label id="qrl" style="display:inline-flex;align-items:center;gap:8px;min-height:44px;margin-left:28px"><input type="checkbox" id="iqr" style="width:22px;height:22px" ${localStorage.pos_qr === '1' ? 'checked' : ''}> In kèm mã QR</label>` : ''}</p></div>`,
+    <div id="cs"><label class="f"><span>Tiền mặt khách đưa <span id="can"></span></span><input id="gv" class="tien" inputmode="numeric" autofocus style="font-size:22px;font-weight:700"></label><div class="chips" id="nh"></div><div class="kv b"><span>Trả lại khách</span><span id="tl"></span></div></div><div id="nk"></div><p style="margin:6px 0"><label style="display:inline-flex;align-items:center;gap:8px;min-height:44px"><input type="checkbox" id="in" style="width:22px;height:22px" ${localStorage.pos_in === '0' ? '' : 'checked'}> In hóa đơn</label><label style="display:inline-flex;align-items:center;gap:8px;min-height:44px;margin-left:28px"><input type="checkbox" id="anh" style="width:22px;height:22px" ${localStorage.pos_anh === '1' ? 'checked' : ''}> Chép ảnh hóa đơn</label>${coQR() ? `<label id="qrl" style="display:inline-flex;align-items:center;gap:8px;min-height:44px;margin-left:28px"><input type="checkbox" id="iqr" style="width:22px;height:22px" ${localStorage.pos_qr === '1' ? 'checked' : ''}> In kèm mã QR</label>` : ''}</p></div>`,
   [{t: 'Hoàn tất', go: async d => {
     if (!tinhP().n) { toast('Hãy chọn món khách này trả', 1); return false; }
     const v = tinh(d), g = so($('#gv', d).value);
@@ -687,12 +698,14 @@ function tra() {
     if (v.no && !kid) { toast('Hãy chọn khách ghi nợ', 1); return false; }
     if (v.cash > 0 && g && g < v.cash) { toast('Tiền khách đưa chưa đủ', 1); return false; }
     const pr = $('#in', d).checked; localStorage.pos_in = pr ? '1' : '0';
+    const an = $('#anh', d).checked; localStorage.pos_anh = an ? '1' : '0';
     const qr = $('#iqr', d) && v.bank > 0 && $('#iqr', d).checked; if ($('#iqr', d) && v.bank > 0) localStorage.pos_qr = qr ? '1' : '0';
     const r = await api('pay', {order_id: o.id, total: T, bank: v.bank, card: v.card, given: v.cash > 0 ? g : 0, ghi_no: v.no, kh_id: v.no ? kid : 0, ...(phan ? {qty: phan} : {})});
     const con = r.con && S.orders.find(x => x.id === r.con);
     if (con) cur = {order: con.id, table: con.table_id, mv: con.no}; else { cur = {order: null, table: null}; view = 'ban'; q = ''; } pBan($('#main')); dNav();
     toast(`${r.bill.code} ` + (r.bill.ghi_no ? `ghi nợ ${r.bill.kh_ten} ${f(r.bill.ghi_no)}` : `đã thu ${f(r.bill.total)}`) + (r.bill.given > r.bill.cash ? `, trả lại ${f(r.bill.given - r.bill.cash)}` : '') + (con ? `. ${con.label} còn ${f(con.total)}` : ''));
     print([(pr || qr) && pBill(r.bill, 0, qr && r.bill.bank), ...pTicket(r.ticket)]); inTem(r.ticket);
+    if (an) chepAnhBill(r.bill, qr && r.bill.bank);
   }}], d => {
     d.classList.add('tt');
     let cuQR = null; const veQR = n => { if (n === cuQR) return; cuQR = n; if ($('#qrl', d)) $('#qrl', d).style.display = n > 0 ? 'inline-flex' : 'none'; $('#nk', d).innerHTML = coQR() && S.settings.qr_tt === '1' && n > 0 ? khoiQR(n, o.label, '230px') : `<p class="mute">${esc(S.settings.bank_info)}</p>`; };
@@ -746,7 +759,7 @@ async function pHD(m) {
   $('#hq').oninput = e => $$('[data-id]', m).forEach(r => r.hidden = !bo(r.textContent).includes(bo(e.target.value)));
   $$('[data-id]', m).forEach(r => r.onclick = () => run(async () => {
     const o = await api('bill', {id: +r.dataset.id});
-    const bt = [{t: 'In lại', go: () => { print([pBill(o)]); }}];
+    const bt = [{t: 'In lại', go: () => { print([pBill(o)]); }}, {t: 'Chép ảnh', c: 'x', go: () => { chepAnhBill(o); return false; }}];
     if (o.status === 'paid' && S.shift?.id === o.shift_id) bt.push({t: 'Hủy hóa đơn', c: 'bad', go: () => { setTimeout(() => ask('Hủy ' + o.code, 'Lý do hủy (tiền sẽ trừ khỏi ca):', async v => { await api('void', {id: o.id, reason: v}); toast('Đã hủy ' + o.code); await pHD(m); })); }});
     modal(`${o.code} · ${o.label}`, `${o.status === 'void' ? `<p class="bad">Đã hủy: ${esc(o.void_reason)}</p>` : ''}<table>${o.lines.map(x => `<tr><td>${ten(x)}${x.tops.length ? `<br><span class="sm mute">+ ${esc(tops(x))}</span>` : ''}<td class="r">${x.qty} x ${f(x.price)}<td class="r b">${f(x.qty * x.price)}</tr>`).join('')}</table>${o.discount ? `<div class="kv"><span>Giảm giá</span><span>-${f(o.discount)}</span></div>` : ''}${o.ship ? `<div class="kv"><span>Tiền ship${o.ship_nv ? ' · ' + esc(o.ship_nv) : ''}</span><span>${f(o.ship)}</span></div>` : ''}<div class="kv to"><span>Tổng</span><span>${f(o.total)}</span></div>${o.ghi_no ? `<div class="kv moi"><span>Ghi nợ · ${esc(o.kh_ten)}</span><span>${f(o.ghi_no)}</span></div>` : ''}${o.thu_ngan ? `<p class="sm mute">Thu ngân: ${esc(o.thu_ngan)}</p>` : ''}`, bt);
   }));

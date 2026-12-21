@@ -66,6 +66,10 @@ Có sẵn 8 ô mang về, *MV 1* đến *MV 8*. Bấm thẳng vào ô, hoặc b�
 
 Danh sách người đi giao lấy từ app quản lý quán. Đã nối app quản lý thì mỗi hóa đơn được gửi sang đó (món đã bán để trừ kho theo công thức, tiền ship để cộng vào lương người đi giao); laptop tắt thì gửi bù khi bật lại (trong 7 ngày), hủy hóa đơn thì gửi lại để hoàn. Báo cáo và phiếu chốt ca có dòng *Tiền ship* (đã nằm trong doanh thu); file Excel báo cáo có tiền ship theo từng người.
 
+## Gửi ảnh hóa đơn cho khách
+
+Lúc thanh toán tick **Chép ảnh hóa đơn** (cạnh *In hóa đơn*; máy nhớ lựa chọn cho lần sau), rồi *Hoàn tất*. Ở **máy quầy**, ảnh hóa đơn được chép sẵn: mở Zalo, vào cuộc trò chuyện với khách, bấm **Ctrl+V** rồi gửi. Trên **điện thoại**, ảnh hóa đơn hiện lên: **chạm giữ vào ảnh → Sao chép**, rồi dán vào Zalo. Ảnh không lưu vào máy nào. Muốn gửi lại hóa đơn cũ: *Hóa đơn* → chạm vào hóa đơn → **Chép ảnh**. Ảnh giống hệt hóa đơn in.
+
 ## Khách ghi nợ
 
 Khách quen uống trước trả sau: khi thanh toán chọn **Ghi nợ**, chạm tên khách (gõ vài chữ để tìm, hoặc *+ Khách mới*), rồi *Hoàn tất*. Hóa đơn vẫn in như thường, có thêm dòng *Ghi nợ (tên khách)*.
@@ -108,7 +112,7 @@ Chủ quán và nhân viên dùng được POS trên điện thoại. **Chủ qu
 
 Sau đó trên điện thoại bật Tailscale, mở địa chỉ đó (địa chỉ Tailscale của laptop, cổng 8099) ở đâu cũng được. Laptop quán phải bật và có mạng thì mới vào từ xa được. Máy quầy phải giữ **IP cố định** (đặt trong modem); đổi IP thì chạy lại file với IP mới.
 
-**Chuông báo chế biến trên laptop:** laptop có loa kêu "ting ting" mỗi khi **điện thoại** báo chế biến (món báo ở máy quầy thì không kêu, máy quầy cũng không kêu). Máy quầy phải bật *Điện thoại vào POS* như trên. Chép file `Chuong-laptop.bat` vào laptop, bấm đúp, lần đầu nhập IP máy quầy (nhớ cho các lần sau). Một cửa sổ nhỏ *Chuông báo chế biến* mở ra, hiện **● Đang nghe** và danh sách bàn vừa báo; thu nhỏ được nhưng đừng đóng. Bấm *Thử chuông* để chỉnh âm lượng loa. Không cần đăng nhập; máy quầy tắt rồi bật lại thì cửa sổ tự nối lại. Muốn tự mở khi bật laptop: bấm Windows + R, gõ `shell:startup`, chép lối tắt của file vào đó. Mở bằng trình duyệt thường (`http://IP-máy-quầy:8099/#/chuong`) cũng được, nhưng phải bấm *Bật chuông* một lần mỗi khi mở trang.
+**Chuông báo chế biến trên laptop:** laptop có loa kêu "ting ting" mỗi khi **điện thoại** báo chế biến (món báo ở máy quầy thì không kêu, máy quầy cũng không kêu). Máy quầy phải bật *Điện thoại vào POS* như trên. Chép file `Chuong-laptop.bat` vào laptop, bấm đúp, lần đầu nhập IP máy quầy (nhớ cho các lần sau). Một cửa sổ nhỏ *Chuông báo chế biến* mở ra, hiện **● Đang nghe** và danh sách bàn vừa báo; thu nhỏ được nhưng đừng đóng. Bấm *Thử chuông* để chỉnh âm lượng loa. Không cần đăng nhập; máy quầy tắt rồi bật lại thì cửa sổ tự nối lại. Lần chạy đầu file hỏi *Tự mở cửa sổ chuông mỗi khi bật laptop?*, bấm **C** là xong: laptop bật lên tự mở cửa sổ, máy quầy chưa bật thì cửa sổ chờ và tự nối khi máy quầy lên. Muốn bỏ tự mở: bấm Windows + R, gõ `shell:startup`, xóa lối tắt *An Coffee Chuong*. Chỉ để một cửa sổ chuông, mở hai cửa sổ thì kêu hai lần. Cửa sổ chuông gần như không tốn gì: trong lúc chờ không chạy gì cả, mỗi lần hỏi máy quầy chỉ vài trăm byte. Mở bằng trình duyệt thường (`http://IP-máy-quầy:8099/#/chuong`) cũng được, nhưng phải bấm *Bật chuông* một lần mỗi khi mở trang.
 
 ## Nhân viên mở ca
 
