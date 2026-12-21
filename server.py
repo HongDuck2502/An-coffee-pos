@@ -34,7 +34,7 @@ HOST = '127.0.0.1'  # chỉ chính máy này mở được
 XA_PORT = int(os.environ.get('POS_XA_PORT') or 8099)  # cổng cho điện thoại, máy khác trong mạng quán (bật trong Cài đặt, phải đăng nhập)
 PORT = int(os.environ.get('POS_PORT') or 8090)
 LOCK = threading.Lock()
-VERSION = '1.4.5'
+VERSION = '1.4.6'
 KHO = 'HongDuck2502/An-coffee-pos'  # kho GitHub chứa bản cập nhật, dạng 'tài-khoản/tên-kho'. Trống thì ẩn phần cập nhật
 NGUON = os.environ.get('POS_NGUON') or (KHO and 'https://raw.githubusercontent.com/%s/main/' % KHO)
 TEP = ('server.py', 'index.html', 'HUONG_DAN.md', 'chung-chi.pem')  # chỉ những tệp này được thay khi cập nhật
@@ -588,7 +588,10 @@ def a_send(c, d):
                            'ten': o['label'], 'mv': not o['table_id']}}
     if not one(c, 'select 1 x from lines where order_id=? and qty>sent', (o['id'],)):
         raise E('Không có món mới để báo')
-    return {'ticket': send(c, o)}
+    t = send(c, o)
+    if t and d.get('_xa'):
+        bao_ting(o['label'], d.get('_nguoi'))
+    return {'ticket': t}
 
 
 def a_done(c, d):
@@ -729,6 +732,8 @@ def a_pay(c, d):
     if given < cash:
         raise E('Tiền khách đưa chưa đủ')
     ticket = send(c, o) if setting(c, 'send_on_pay') == '1' else None
+    if ticket and d.get('_xa'):
+        bao_ting(o['label'], d.get('_nguoi'))
     seq = one(c, 'select coalesce(max(seq),0)+1 n from orders')['n']
     c.execute("update orders set seq=?, code=?, status='paid', closed=?, day=?, shift_id=?, gross=?, discount=?, total=?, "
               'cash=?, bank=?, card=?, given=?, thu_ngan=?, kh_id=?, ghi_no=? where id=?',
@@ -2034,6 +2039,26 @@ def a_in_gui(c, d):
         c.execute('insert into in_cho(ts,viec) values(?,?)', (now(), json.dumps({'pages': pages, 'tem': d.get('tem')}, ensure_ascii=False)))
 
 
+# Chuông báo chế biến: laptop có loa mở trang #/chuong ở cổng điện thoại, kêu khi điện thoại báo chế biến
+TING, TING_CV = [0, []], threading.Condition()
+
+
+def bao_ting(label, nguoi):
+    with TING_CV:
+        TING[0] += 1
+        TING[1] = (TING[1] + [{'n': TING[0], 'label': label, 'nguoi': nguoi or '', 'ts': now()}])[-20:]
+        TING_CV.notify_all()
+
+
+def ting_cho(d):
+    """Trang chuông hỏi, chờ tới 25 giây đến khi có lần báo mới. Không cần đăng nhập: chỉ có tên bàn và giờ."""
+    n, cu = d.get('n'), d.get('boot') == BOOT
+    with TING_CV:
+        if cu and n == TING[0]:
+            TING_CV.wait_for(lambda: TING[0] != n, timeout=25)
+        return {'n': TING[0], 'boot': BOOT, 'ban': VERSION, 'ds': [x for x in TING[1] if cu and isinstance(n, int) and x['n'] > n]}
+
+
 def in_lay():
     """Máy quầy lấy phiếu điện thoại gửi về để in. Phiếu chờ quá 30 phút (máy quầy tắt) thì bỏ, tránh in món cũ."""
     with LOCK:
@@ -2088,6 +2113,8 @@ class Handler(BaseHTTPRequestHandler):
             req = json.loads(self.rfile.read(int(self.headers.get('Content-Length') or 0)).decode('utf-8'))
             p, act = None, req.get('action')
             if self.xa:
+                if act == 'ting':
+                    return self.reply(200, json.dumps({'ok': True, 'res': ting_cho(req.get('data') or {})}, ensure_ascii=False), 'application/json; charset=utf-8')
                 if act in ('xa_vao', 'nv_ds') and not xa_kiem(req.get('xa')):  # màn đăng nhập: danh sách tên nhân viên, kiểm PIN
                     return self.reply(200, json.dumps({'ok': True, 'res': (xa_vao if act == 'xa_vao' else nv_ds)(req.get('data') or {})}, ensure_ascii=False), 'application/json; charset=utf-8')
                 p = xa_kiem(req.get('xa'))
@@ -2132,6 +2159,7 @@ class Handler(BaseHTTPRequestHandler):
                     d, mo = dict(req.get('data') or {}), da_mo(c, req.get('tok'))
                     d.pop('_khoa', None)
                     d.pop('_nguoi', None)
+                    d.pop('_xa', None)
                     if p:  # điện thoại: chủ quán làm được mọi việc, nhân viên luôn như chưa nhập PIN
                         mo, d['_nguoi'], d['_xa'] = p['vai'] == 'chu', p['ten'], req.get('xa')
                     if not mo:

@@ -108,6 +108,8 @@ Chủ quán và nhân viên dùng được POS trên điện thoại. **Chủ qu
 
 Sau đó trên điện thoại bật Tailscale, mở địa chỉ đó (địa chỉ Tailscale của laptop, cổng 8099) ở đâu cũng được. Laptop quán phải bật và có mạng thì mới vào từ xa được. Máy quầy phải giữ **IP cố định** (đặt trong modem); đổi IP thì chạy lại file với IP mới.
 
+**Chuông báo chế biến trên laptop:** laptop có loa kêu "ting ting" mỗi khi **điện thoại** báo chế biến (món báo ở máy quầy thì không kêu, máy quầy cũng không kêu). Máy quầy phải bật *Điện thoại vào POS* như trên. Chép file `Chuong-laptop.bat` vào laptop, bấm đúp, lần đầu nhập IP máy quầy (nhớ cho các lần sau). Một cửa sổ nhỏ *Chuông báo chế biến* mở ra, hiện **● Đang nghe** và danh sách bàn vừa báo; thu nhỏ được nhưng đừng đóng. Bấm *Thử chuông* để chỉnh âm lượng loa. Không cần đăng nhập; máy quầy tắt rồi bật lại thì cửa sổ tự nối lại. Muốn tự mở khi bật laptop: bấm Windows + R, gõ `shell:startup`, chép lối tắt của file vào đó. Mở bằng trình duyệt thường (`http://IP-máy-quầy:8099/#/chuong`) cũng được, nhưng phải bấm *Bật chuông* một lần mỗi khi mở trang.
+
 ## Nhân viên mở ca
 
 Đã nối app quản lý quán (xem *Cách nối* bên dưới) thì nhân viên mở ca bằng tên và **mã PIN chấm công** của mình: *Ca & két → Mở ca*, chạm vào tên, nhập PIN, nhập tiền trong két. Danh sách nhân viên và PIN lấy từ app quản lý, không phải nhập lại ở đây. Ai chưa có PIN thì đặt ở app quản lý.

@@ -1089,7 +1089,7 @@ async function pCD(m) {
 
 /* ---------- Khung ---------- */
 const TRANG = {ban: ['Bán hàng', pBan], bep: ['Chế biến', pBep], 'hoa-don': ['Hóa đơn', pHD], ca: ['Ca & két', pCaKet], khach: ['Khách hàng', pKH], 'bao-cao': ['Báo cáo', pBC], 'thuc-don': ['Thực đơn', pTD], 'phong-ban': ['Phòng bàn', pPB], 'cai-dat': ['Cài đặt', pCD]};
-const trang = () => { const k = location.hash.slice(2); return TRANG[k] ? k : 'ban'; };
+const trang = () => { const k = location.hash.slice(2); return TRANG[k] || k === 'chuong' ? k : 'ban'; };
 function dNav() {
   if (XA_MAY) { $('#nav').innerHTML = `<b>An Coffee</b>${Object.entries(TRANG).filter(([k]) => S.xa?.vai === 'chu' || ['ban', 'bep'].includes(k)).map(([k, t]) => `<a href="#/${k}" class="${k === trang() ? 'on' : ''}">${t[0]}</a>`).join('')}<span class="sp"></span><span class="pb">Bản ${esc(S.version)}</span><span class="ca">${esc(S.xa?.ten || '')}</span><button id="xr" style="min-height:34px;padding:4px 12px;margin-left:8px;color:var(--do)">Thoát</button>`;
     $('#xr').onclick = () => run(async () => { await goiApi('xa_ra').catch(() => {}); xaTok = ''; localStorage.removeItem('pos_xa'); dangNhap(); }); return; }
@@ -1110,8 +1110,48 @@ async function dangNhap() {
     xaTok = j.res.xa; localStorage.pos_xa = xaTok; location.hash = '#/ban'; route();
   }); };
 }
+/* ---------- Chuông báo chế biến (mở trên laptop có loa) ---------- */
+let amT = null, chuongL = 0;
+const amMo = () => { if (!amT) amT = new (window.AudioContext || window.webkitAudioContext)(); return amT.resume().catch(() => {}); };
+function ting() {
+  amMo();
+  const t0 = amT.currentTime + .03, ra = amT.createGain(); ra.gain.value = .5; ra.connect(amT.destination);
+  // Hai tiếng chuông: mỗi tiếng là một nốt cao kèm bồi âm, tắt dần như gõ chuông
+  [[0, 1318.5], [.32, 1568]].forEach(([lech, hz]) => [[1, 1], [2.76, .25], [5.4, .08]].forEach(([bo, to]) => {
+    const o = amT.createOscillator(), g = amT.createGain(), t = t0 + lech;
+    o.type = 'sine'; o.frequency.value = hz * bo; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(to, t + .006); g.gain.exponentialRampToValueAtTime(.0005, t + 1.3 / Math.sqrt(bo));
+    o.connect(g); g.connect(ra); o.start(t); o.stop(t + 1.4);
+  }));
+}
+function pChuong(m) {
+  $('#nav').innerHTML = '<b>An Coffee · Chuông báo chế biến</b>'; m.className = ''; document.title = 'An Coffee · Chuông';
+  m.innerHTML = `<div class="card" style="max-width:640px;margin:4vh auto;text-align:center"><h2 style="margin-top:0">Chuông báo chế biến</h2><p class="mute">Kêu “ting ting” khi điện thoại báo chế biến. Để cửa sổ này mở (thu nhỏ được) và bật loa.</p>
+    <p id="cs" class="b" style="font-size:18px">Đang kết nối…</p><p><button id="cb" class="pri" style="min-height:56px;font-size:18px;padding:8px 28px">Bật chuông</button> <button id="ct" style="min-height:56px">Thử chuông</button></p></div>
+    <div class="card" style="max-width:640px;margin:0 auto"><b>Lần báo gần đây</b><table id="cl"></table><p class="sm mute" id="cl0">Chưa có lần nào từ khi mở trang.</p></div>`;
+  const tt = () => { const on = amT && amT.state === 'running'; $('#cb').hidden = on; if (XA_MAY && $('#cs').dataset.noi) { $('#cs').textContent = on ? '● Đang nghe' : 'Chưa bật âm thanh: bấm “Bật chuông”'; $('#cs').className = (on ? 'roi' : 'bad') + ' b'; } };
+  $('#cb').onclick = $('#ct').onclick = () => { ting(); setTimeout(tt, 300); };
+  amMo().then(tt); tt();
+  if (!XA_MAY) { $('#cs').textContent = 'Trang này mở trên laptop có loa (địa chỉ cổng 8099), không mở ở máy quầy.'; $('#cs').className = 'bad'; return; }
+  const luot = ++chuongL; let n = null, boot = '', ban = '';
+  // Hỏi kiểu chờ sẵn: máy quầy giữ câu hỏi tới khi có lần báo, nên vẫn kêu ngay khi cửa sổ thu nhỏ
+  (async function nghe() {
+    while (luot === chuongL && trang() === 'chuong') {
+      try {
+        const j = await (await fetch('/api', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({action: 'ting', data: {n, boot}})})).json(), r = j.res;
+        if (ban && r.ban !== ban) return location.reload(); // máy quầy vừa cập nhật phần mềm
+        const moi = r.boot === boot && n !== null ? r.ds : []; n = r.n; boot = r.boot; ban = r.ban;
+        $('#cs').dataset.noi = 1; tt();
+        if (moi.length) {
+          ting(); $('#cl0').hidden = true;
+          $('#cl').insertAdjacentHTML('afterbegin', moi.reverse().map(x => `<tr><td style="width:70px">${gio(x.ts)}<td class="b" style="font-size:18px">${esc(x.label)}<td class="mute">${esc(x.nguoi)}</tr>`).join(''));
+          $$('#cl tr').slice(30).forEach(r => r.remove()); document.title = '🔔 ' + moi[0].label; setTimeout(() => { document.title = 'An Coffee · Chuông'; }, 8000);
+        }
+      } catch (e) { $('#cs').dataset.noi = ''; $('#cs').textContent = 'Mất kết nối với máy quầy, đang thử lại…'; $('#cs').className = 'bad b'; await new Promise(x => setTimeout(x, 3000)); }
+    }
+  })();
+}
 const CAN_PIN = ['bao-cao', 'phong-ban', 'cai-dat'];
-async function route() { if (XA_MAY && !xaTok) return dangNhap(); try { if (khN !== iso()) { khN = iso(); kh = {from: khN, to: khN}; } if (['ban', 'bep'].includes(trang())) khoaLai(); await api('state'); const m = $('#main'); m.className = ''; m.scrollTop = 0; dNav();
+async function route() { if (trang() === 'chuong') return pChuong($('#main')); if (XA_MAY && !xaTok) return dangNhap(); try { if (khN !== iso()) { khN = iso(); kh = {from: khN, to: khN}; } if (['ban', 'bep'].includes(trang())) khoaLai(); await api('state'); const m = $('#main'); m.className = ''; m.scrollTop = 0; dNav();
   if (!S.mo && CAN_PIN.includes(trang())) { m.innerHTML = `<div class="card trong"><h2>${TRANG[trang()][0]}</h2><p>Mục này cần mã PIN chủ quán.</p><button id="mk" class="pri">Nhập mã PIN</button></div>`; $('#mk').onclick = moKhoa; return; }
   await TRANG[trang()][1](m); } catch (e) { console.error(e); } }
 window.onhashchange = route;

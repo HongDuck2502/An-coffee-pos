@@ -1,10 +1,10 @@
 {
- "version": "1.4.5",
- "note": "Thêm mục Khách hàng: thanh toán ghi nợ, theo dõi số nợ từng khách, ghi lại lần khách trả nợ (tiền mặt vào két), in bảng kê nợ. Đồng bộ thực đơn với app quản lý quán.",
+ "version": "1.4.6",
+ "note": "Chuông báo chế biến: laptop có loa kêu ting ting khi điện thoại báo chế biến (mở bằng file Chuong-laptop.bat).",
  "files": {
-  "server.py": "97bd3eff33321e82becfa01c69c0c1e550e8a240692dadc3f55854b86bc62974",
-  "index.html": "19b82251e5a26333fc5ddceb5d35fb51ec09fdac3ecb5a1fc1eaadbc3c7e21c9",
-  "HUONG_DAN.md": "99d8dc26173e942e28bf27bb48d8cfe045d719efe7bf186e92f0c459fcc9058e",
+  "server.py": "bf801ea117e509628524a7587ee3e6234bc350079c16ca2b2ca907ed670f3ce4",
+  "index.html": "71c12e757fa93dbb840eae2e6e2ecced017b58c1175cdc93e7a5c8e186ae5e71",
+  "HUONG_DAN.md": "0771040813d9c5179bbebfe3d3fc2940aa76916accfeec4ba16dce3b1cff8636",
   "chung-chi.pem": "09779d43b12d2d09cc5ccb8469580a2408693926d81ddab456bf9b9849930688"
  }
 }
