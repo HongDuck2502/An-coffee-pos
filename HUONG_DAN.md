@@ -68,7 +68,9 @@ Danh sách người đi giao lấy từ app quản lý quán. Đã nối app qu�
 
 ## Gửi ảnh hóa đơn cho khách
 
-Lúc thanh toán tick **Chép ảnh hóa đơn** (cạnh *In hóa đơn*; máy nhớ lựa chọn cho lần sau), rồi *Hoàn tất*. Ở **máy quầy**, ảnh hóa đơn được chép sẵn: mở Zalo, vào cuộc trò chuyện với khách, bấm **Ctrl+V** rồi gửi. Trên **điện thoại**, ảnh hóa đơn hiện lên: **chạm giữ vào ảnh → Sao chép**, rồi dán vào Zalo. Ảnh không lưu vào máy nào. Muốn gửi lại hóa đơn cũ: *Hóa đơn* → chạm vào hóa đơn → **Chép ảnh**. Ảnh giống hệt hóa đơn in.
+Lúc thanh toán tick **Chép ảnh hóa đơn** (cạnh *In hóa đơn*; máy nhớ lựa chọn cho lần sau), rồi *Hoàn tất*. Ở **máy quầy**, ảnh hóa đơn được chép sẵn: mở Zalo, vào cuộc trò chuyện với khách, bấm **Ctrl+V** rồi gửi. Trên **điện thoại** (ô tick tên là *Gửi ảnh hóa đơn*), ảnh hiện lên kèm nút **Gửi qua Zalo…**: chạm vào, chọn Zalo, chọn khách. Ảnh không lưu vào máy nào. Muốn gửi lại hóa đơn cũ: *Hóa đơn* → chạm vào hóa đơn → **Chép ảnh** (điện thoại: **Gửi ảnh**). Ảnh giống hệt hóa đơn in.
+
+Nút *Gửi qua Zalo…* chỉ có khi điện thoại mở POS bằng **địa chỉ https** (iPhone chặn việc này với địa chỉ `http://192.168...`). Làm một lần trên **laptop quán** (đã chạy `cau-noi-laptop.bat`): chép file `https-laptop.bat` vào laptop, bấm đúp. Nếu hiện một đường link thì mở link, đăng nhập Tailscale, bấm bật HTTPS, rồi quay lại cửa sổ. Cuối cùng cửa sổ in ra địa chỉ dạng `https://ten-laptop.tailxxxx.ts.net`. Trên iPhone: bật **Tailscale**, mở địa chỉ đó bằng **Safari**, đăng nhập như thường, *Thêm vào Màn hình chính*. Laptop và Tailscale trên điện thoại phải đang bật thì mới vào được địa chỉ này; địa chỉ cũ vẫn dùng được, chỉ không có nút Gửi.
 
 ## Khách ghi nợ
 

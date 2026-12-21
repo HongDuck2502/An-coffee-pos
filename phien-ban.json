@@ -1,10 +1,10 @@
 {
- "version": "1.4.8",
- "note": "Sửa lỗi điện thoại: chép ảnh hóa đơn rồi dán vào Zalo bị đơ.",
+ "version": "1.4.9",
+ "note": "Điện thoại gửi ảnh hóa đơn thẳng vào Zalo bằng nút Gửi qua Zalo (cần mở POS bằng địa chỉ https qua Tailscale trên laptop, file https-laptop.bat). Bỏ cách chạm giữ để sao chép vì Zalo dán ra chữ.",
  "files": {
-  "server.py": "e8daea8f2eafb6c4de49a3f03f52a669389db649ee5b1b84b7437079b9c65f94",
-  "index.html": "84b457d33a70b6a4a6ce674451b6261bec045d487d608b30c5de71f6763ceed6",
-  "HUONG_DAN.md": "eaae79744afa1b0d481a2973351174ab74fe0394416d189689090fb22f2e0b62",
+  "server.py": "015013e31240f7174cbb6423f7b062c204a246ba3f5eea538666c9fe6c06793f",
+  "index.html": "5f4ca06d4400a3789d7800a258f61f6effa8e0b3acfbdd2900ed0156608eb699",
+  "HUONG_DAN.md": "1006d70f209b61ef83fd54b0fa2ba4a92a24956e11f21bcef044383229300aa7",
   "chung-chi.pem": "09779d43b12d2d09cc5ccb8469580a2408693926d81ddab456bf9b9849930688"
  }
 }
