@@ -1,10 +1,10 @@
 {
- "version": "1.4.9",
- "note": "Điện thoại gửi ảnh hóa đơn thẳng vào Zalo bằng nút Gửi qua Zalo (cần mở POS bằng địa chỉ https qua Tailscale trên laptop, file https-laptop.bat). Bỏ cách chạm giữ để sao chép vì Zalo dán ra chữ.",
+ "version": "1.5.0",
+ "note": "Điều chỉnh nợ khách (chỉ chủ quán); máy quầy tự đặt mở POS khi bật máy",
  "files": {
-  "server.py": "015013e31240f7174cbb6423f7b062c204a246ba3f5eea538666c9fe6c06793f",
-  "index.html": "5f4ca06d4400a3789d7800a258f61f6effa8e0b3acfbdd2900ed0156608eb699",
-  "HUONG_DAN.md": "1006d70f209b61ef83fd54b0fa2ba4a92a24956e11f21bcef044383229300aa7",
+  "server.py": "43f2b3dcbbeb86fdd61ff996908f1cb86d2694139f401f0d24086ada1386e405",
+  "index.html": "99ab2f701ddf22292e5aa6cabcb352986c17fdfac022fb93d0a299de8dd03800",
+  "HUONG_DAN.md": "6ae0f1e3674eea53ae787bea63491ac2aabb60519bf1092bcd2ea28e553eb4a2",
   "chung-chi.pem": "09779d43b12d2d09cc5ccb8469580a2408693926d81ddab456bf9b9849930688"
  }
 }

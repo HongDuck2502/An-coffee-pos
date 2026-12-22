@@ -34,7 +34,7 @@ HOST = '127.0.0.1'  # chỉ chính máy này mở được
 XA_PORT = int(os.environ.get('POS_XA_PORT') or 8099)  # cổng cho điện thoại, máy khác trong mạng quán (bật trong Cài đặt, phải đăng nhập)
 PORT = int(os.environ.get('POS_PORT') or 8090)
 LOCK = threading.Lock()
-VERSION = '1.4.9'
+VERSION = '1.5.0'
 KHO = 'HongDuck2502/An-coffee-pos'  # kho GitHub chứa bản cập nhật, dạng 'tài-khoản/tên-kho'. Trống thì ẩn phần cập nhật
 NGUON = os.environ.get('POS_NGUON') or (KHO and 'https://raw.githubusercontent.com/%s/main/' % KHO)
 TEP = ('server.py', 'index.html', 'HUONG_DAN.md', 'chung-chi.pem')  # chỉ những tệp này được thay khi cập nhật
@@ -187,6 +187,9 @@ def init_db():
                   "note text default '', active integer default 1, created text)")
         c.execute("create table if not exists kh_tra(id integer primary key autoincrement, kh_id integer, amount integer, cash integer default 0, "
                   "bank integer default 0, note text default '', ts text, day text, shift_id integer, nguoi text default '', huy text default '')")
+        # Chủ quán điều chỉnh nợ (nhập nợ cũ, bớt hoặc xóa nợ): amount dương là tăng nợ, âm là giảm; không đụng tới két
+        c.execute("create table if not exists kh_dc(id integer primary key autoincrement, kh_id integer, amount integer, "
+                  "note text default '', ts text, nguoi text default '', huy text default '')")
         if 'ghi_no' not in cot('orders'):
             c.execute('alter table orders add column kh_id integer default 0')
             c.execute('alter table orders add column ghi_no integer default 0')
@@ -851,13 +854,15 @@ def a_report(c, d):
 
 # ------------------------------------------------------------ khách hàng ghi nợ
 NO_KH = ("coalesce((select sum(ghi_no) from orders where kh_id=k.id and status='paid'),0) - "
-         "coalesce((select sum(amount) from kh_tra where kh_id=k.id and huy=''),0)")
+         "coalesce((select sum(amount) from kh_tra where kh_id=k.id and huy=''),0) + "
+         "coalesce((select sum(amount) from kh_dc where kh_id=k.id and huy=''),0)")
 
 
 def ds_khach(c):
     """Khách đang theo dõi kèm số đang nợ và lần cuối có ghi nợ hoặc trả nợ."""
     return rows(c, 'select k.id, k.name, k.phone, k.note, %s no, max(coalesce((select max(closed) from orders where kh_id=k.id and ghi_no>0 '
-                   "and status='paid'),''), coalesce((select max(ts) from kh_tra where kh_id=k.id and huy=''),'')) cuoi "
+                   "and status='paid'),''), coalesce((select max(ts) from kh_tra where kh_id=k.id and huy=''),''), "
+                   "coalesce((select max(ts) from kh_dc where kh_id=k.id and huy=''),'')) cuoi "
                    'from khach k where k.active=1 order by k.name' % NO_KH)
 
 
@@ -886,8 +891,9 @@ def a_kh_xem(c, d):
     k['ls'] = sorted(
         [dict(x, loai='no') for x in rows(c, "select id, code, label, closed ts, total, ghi_no amount from orders "
                                              "where kh_id=? and ghi_no>0 and status='paid'", (k['id'],))] +
-        [dict(x, loai='tra') for x in rows(c, "select * from kh_tra where kh_id=? and huy=''", (k['id'],))],
-        key=lambda x: (x['ts'], x['loai'] == 'tra', x['id']))
+        [dict(x, loai='tra') for x in rows(c, "select * from kh_tra where kh_id=? and huy=''", (k['id'],))] +
+        [dict(x, loai='dc') for x in rows(c, "select * from kh_dc where kh_id=? and huy=''", (k['id'],))],
+        key=lambda x: (x['ts'], x['loai'] != 'no', x['id']))
     s = open_shift(c)
     k['ca'] = s['id'] if s else 0
     return k
@@ -919,6 +925,32 @@ def a_kh_tra_huy(c, d):
     if not s or s['id'] != x['shift_id']:
         raise E('Ca của lần trả nợ này đã chốt nên không hủy được')
     c.execute('update kh_tra set huy=? where id=?', (now(), x['id']))
+
+
+def a_kh_dc(c, d):
+    """Chủ quán điều chỉnh nợ: tang = số tiền cộng thêm vào nợ (âm là bớt). Cần mã PIN chủ quán (KHOA)."""
+    if not co_pin(c) and not d.get('_xa'):
+        raise E('Hãy đặt mã PIN chủ quán trước (Cài đặt → Mã PIN chủ quán), để nhân viên không tự sửa nợ được')
+    k, tang, note = lay_khach(c, d.get('kh_id')), int(d.get('tang') or 0), text(d, 'note')[:120]
+    if not tang:
+        raise E('Hãy nhập số tiền điều chỉnh')
+    if abs(tang) > 1000000000:
+        raise E('Số tiền quá lớn')
+    if k['no'] + tang < 0:
+        raise E('Khách chỉ đang nợ %s, không giảm quá số đó được' % '{:,}'.format(k['no']))
+    if not note:
+        raise E('Hãy ghi lý do điều chỉnh')
+    c.execute('insert into kh_dc(kh_id,amount,note,ts,nguoi) values(?,?,?,?,?)', (k['id'], tang, note, now(), d.get('_nguoi') or 'Chủ quán'))
+    return k['no'] + tang
+
+
+def a_kh_dc_huy(c, d):
+    x = one(c, "select * from kh_dc where id=? and huy=''", (d.get('id'),))
+    if not x:
+        raise E('Không tìm thấy lần điều chỉnh này')
+    if x['amount'] > 0 and lay_khach(c, x['kh_id'])['no'] - x['amount'] < 0:
+        raise E('Khách đã trả phần nợ này, không hủy được')
+    c.execute('update kh_dc set huy=? where id=?', (now(), x['id']))
 
 
 def a_kh_xoa(c, d):
@@ -1305,7 +1337,8 @@ def a_printers(c, d):
 PHIEN, SAI = {}, [0, 0]  # phiên đã mở khóa {mã: hết hạn}; [số lần sai, khóa tới lúc]
 KHOA = {'void', 'report', 'shifts', 'item_save', 'item_photo', 'items_set', 'item_delete', 'items_delete', 'item_restore',
         'items_import', 'menu_import', 'opt_save', 'opt_delete', 'muc_save', 'nhom_save', 'nhom_doi', 'table_save', 'tables_add',
-        'table_delete', 'settings', 'backup', 'autostart', 'pin_set', 'update', 'kh_tra_huy', 'kh_xoa'}
+        'table_delete', 'settings', 'backup', 'autostart', 'pin_set', 'update', 'kh_tra_huy', 'kh_xoa',
+        'kh_dc', 'kh_dc_huy'}
 
 
 class Khoa(E):
@@ -1836,6 +1869,19 @@ def tu_mo():
         return False
 
 
+def tu_mo_mac_dinh(c):
+    """Máy quầy tự đặt mở POS khi bật máy, trừ khi chủ quán đã bỏ tick. Bỏ qua máy làm phần mềm (có phat-hanh.py)."""
+    if os.name != 'nt' or not os.path.exists(os.path.join(BASE, 'Chay.bat')) or os.path.exists(os.path.join(BASE, 'phat-hanh.py')):
+        return
+    if one(c, "select 1 x from settings where key='tu_mo_tat'") or tu_mo():
+        return
+    try:
+        a_autostart(c, {'on': True})
+        print('Đã đặt: bật máy là phần mềm tự mở (tắt ở Cài đặt nếu không muốn).')
+    except E as e:
+        print(e)
+
+
 def a_autostart(c, d):
     if os.name != 'nt' or not os.path.exists(os.path.join(BASE, 'Chay.bat')):
         raise E('Không tìm thấy file Chay.bat cạnh phần mềm')
@@ -1851,6 +1897,9 @@ def a_autostart(c, d):
                     pass
     except OSError:
         raise E('Windows không cho đặt tự mở. Phần mềm diệt virus có thể đang chặn.')
+    c.execute("delete from settings where key='tu_mo_tat'")
+    if not d.get('on'):
+        c.execute("insert into settings values('tu_mo_tat','1')")
 
 
 def a_backup(c, d):
@@ -2228,6 +2277,14 @@ def main():
             open_browser(url)
         return
     init_db()
+    c = connect()
+    try:
+        with c:
+            tu_mo_mac_dinh(c)
+    except Exception as e:  # noqa
+        print('Không đặt tự mở được:', e)
+    finally:
+        c.close()
     try:
         auto_backup()
     except Exception as e:  # noqa

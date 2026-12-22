@@ -16,7 +16,7 @@ Máy tính tiền chạy trên máy tính của quán, không cần Internet. C�
 
 Bấm đúp **Chay.bat**. Trình duyệt tự mở http://localhost:8090. Giữ cửa sổ đen mở trong lúc bán.
 
-**Tự mở khi bật máy:** vào *Cài đặt*, tick *Tự mở phần mềm khi bật máy*. Cửa sổ đen sẽ thu nhỏ dưới thanh tác vụ, đừng đóng nó. Nếu dời thư mục phần mềm đi chỗ khác thì phải tick lại.
+**Tự mở khi bật máy:** từ bản 1.5.0, mở POS một lần bằng Chay.bat là máy tự đặt sẵn: hôm sau bật máy, đăng nhập Windows là POS tự chạy. Không muốn thì vào *Cài đặt*, bỏ tick *Tự mở phần mềm khi bật máy*. Cửa sổ đen sẽ thu nhỏ dưới thanh tác vụ, đừng đóng nó. Nếu dời thư mục phần mềm đi chỗ khác thì phải tick lại.
 
 ## Làm lần đầu
 
@@ -79,6 +79,8 @@ Khách quen uống trước trả sau: khi thanh toán chọn **Ghi nợ**, ch�
 Mục **Khách hàng** hiện mỗi khách đang nợ bao nhiêu và tổng tiền khách đang nợ. Chạm vào một khách để xem từng lần ghi nợ, từng lần trả và số còn nợ sau mỗi lần. Khi khách trả: bấm **Khách trả nợ**, chọn *Tiền mặt* hoặc *Chuyển khoản*, số tiền điền sẵn là trả hết (trả bớt thì sửa lại số). **In bảng kê** in các hóa đơn chưa trả để đưa khách xem, kèm mã QR nếu đã bật.
 
 Hóa đơn ghi nợ tính vào doanh thu ngày bán nhưng không vào két. Tiền khách trả nợ bằng tiền mặt cộng vào *Tiền mặt phải có* của ca đang thu. Phiếu chốt ca và Báo cáo có dòng *Ghi nợ* và *Khách trả nợ*. Báo cáo két gửi sang app quản lý quán tính theo tiền thật đã thu: trừ phần ghi nợ, cộng phần thu nợ. Hủy hóa đơn ghi nợ thì nợ của khách tự giảm. Hủy một lần trả nợ (trong ca đang mở) và xóa khách cần mã PIN chủ quán; khách còn nợ thì không xóa được.
+
+**Điều chỉnh nợ (chỉ chủ quán):** chạm vào khách, bấm **Điều chỉnh nợ**, chọn *Tăng nợ* (ví dụ nhập nợ cũ trong sổ) hoặc *Giảm nợ* (bớt cho khách, *Xóa hết nợ*), nhập số tiền và lý do. Cần mã PIN chủ quán; chưa đặt PIN thì phải đặt trước ở *Cài đặt*. Trên điện thoại chỉ tài khoản chủ quán làm được. Điều chỉnh không tính vào két hay doanh thu. Lần điều chỉnh hiện trong lịch sử của khách, bấm *Hủy* cạnh nó để bỏ.
 
 ## Mức đường, mức đá
 

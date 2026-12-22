@@ -831,7 +831,7 @@ function pKH(m) {
   $$('[data-k]', m).forEach(r => r.onclick = () => xemKH(+r.dataset.k, m));
 }
 // Lịch sử nợ kèm số còn nợ sau mỗi lần; bảng kê in ra chỉ lấy từ lần gần nhất khách trả hết
-function soDu(k) { let c = 0, tu = 0; k.ls.forEach((x, i) => { c += x.loai === 'no' ? x.amount : -x.amount; x.con = c; if (c <= 0) tu = i + 1; }); return tu; }
+function soDu(k) { let c = 0, tu = 0; k.ls.forEach((x, i) => { c += x.loai === 'tra' ? -x.amount : x.amount; x.con = c; if (c <= 0) tu = i + 1; }); return tu; }
 function suaKH(k, xong) {
   modal(k ? 'Sửa khách' : 'Thêm khách', `<label class="f"><span>Tên khách</span><input id="kn1" autofocus autocomplete="off" value="${esc(k?.name || '')}"></label><label class="f"><span>Số điện thoại</span><input id="kp1" inputmode="tel" autocomplete="off" value="${esc(k?.phone || '')}"></label><label class="f"><span>Ghi chú</span><input id="kg1" autocomplete="off" value="${esc(k?.note || '')}" placeholder="Ví dụ: chú bảo vệ, trả cuối tháng"></label>`,
     [{t: 'Lưu', go: async d => { const id = await api('kh_save', {id: k?.id || 0, name: $('#kn1', d).value, phone: $('#kp1', d).value, note: $('#kg1', d).value}); toast('Đã lưu khách'); xong(id); }}]);
@@ -840,12 +840,24 @@ const xemKH = (id, m) => run(async () => {
   const k = await api('kh_xem', {id}), tu = soDu(k), lai = () => { pKH(m); xemKH(id, m); };
   const bt = [];
   if (k.no > 0) bt.push({t: 'Khách trả nợ', go: () => { setTimeout(() => traNo(k, lai)); }});
+  if (!S.xa || S.xa.vai === 'chu') bt.push({t: 'Điều chỉnh nợ', c: 'x', go: () => { setTimeout(() => dcNo(k, lai)); }});
   bt.push({t: 'In bảng kê', c: 'x', go: () => { print([pNo(k, tu)]); return false; }}, {t: 'Sửa', c: 'x', go: () => { setTimeout(() => suaKH(k, lai)); }});
   if (!k.no) bt.push({t: 'Xóa khách', c: 'bad', go: () => { setTimeout(() => sure('Xóa ' + k.name + '?', 'Khách sẽ không còn trong danh sách. Hóa đơn cũ vẫn giữ.', 'Xóa', async () => { await api('kh_xoa', {id}); toast('Đã xóa khách'); pKH(m); })); }});
   const d = modal(k.name, `${k.phone || k.note ? `<p class="mute" style="margin-top:0">${esc([k.phone, k.note].filter(Boolean).join(' · '))}</p>` : ''}<div class="kv to"><span>Đang nợ</span><span>${f(k.no)}</span></div>
-    <div class="tw" style="max-height:50vh;margin-top:8px"><table><thead><tr><th>Ngày<th>Nội dung<th class="r">Ghi nợ<th class="r">Trả<th class="r">Còn nợ</tr></thead><tbody>${k.ls.map((x, i) => `<tr ${i < tu ? 'class="mute"' : ''}><td class="sm">${ngay(x.ts)} ${gio(x.ts)}<td>${x.loai === 'no' ? `${esc(x.code)} · ${esc(x.label)}` : `Trả nợ${x.cash && x.bank ? '' : x.bank ? ' chuyển khoản' : ' tiền mặt'}${x.note ? ` <span class="sm mute">${esc(x.note)}</span>` : ''}${x.shift_id === k.ca ? ` <button type="button" data-h="${x.id}" style="min-height:40px;margin-left:6px">Hủy</button>` : ''}`}<td class="r">${x.loai === 'no' ? f(x.amount) : ''}<td class="r roi">${x.loai === 'tra' ? f(x.amount) : ''}<td class="r b">${f(x.con)}</tr>`).reverse().join('') || '<tr><td class="mute" colspan="5">Chưa ghi nợ lần nào</tr>'}</tbody></table></div>`, bt);
+    <div class="tw" style="max-height:50vh;margin-top:8px"><table><thead><tr><th>Ngày<th>Nội dung<th class="r">Ghi nợ<th class="r">Trả<th class="r">Còn nợ</tr></thead><tbody>${k.ls.map((x, i) => `<tr ${i < tu ? 'class="mute"' : ''}><td class="sm">${ngay(x.ts)} ${gio(x.ts)}<td>${x.loai === 'dc' ? `<b>Chủ quán ${x.amount > 0 ? 'tăng' : 'giảm'} nợ</b> <span class="sm mute">${esc(x.note)}</span>${!S.xa || S.xa.vai === 'chu' ? ` <button type="button" data-dh="${x.id}" style="min-height:40px;margin-left:6px">Hủy</button>` : ''}` : x.loai === 'no' ? `${esc(x.code)} · ${esc(x.label)}` : `Trả nợ${x.cash && x.bank ? '' : x.bank ? ' chuyển khoản' : ' tiền mặt'}${x.note ? ` <span class="sm mute">${esc(x.note)}</span>` : ''}${x.shift_id === k.ca ? ` <button type="button" data-h="${x.id}" style="min-height:40px;margin-left:6px">Hủy</button>` : ''}`}<td class="r">${x.loai === 'no' || x.loai === 'dc' && x.amount > 0 ? f(x.amount) : ''}<td class="r roi">${x.loai === 'tra' ? f(x.amount) : x.loai === 'dc' && x.amount < 0 ? f(-x.amount) : ''}<td class="r b">${f(x.con)}</tr>`).reverse().join('') || '<tr><td class="mute" colspan="5">Chưa ghi nợ lần nào</tr>'}</tbody></table></div>`, bt);
   $$('[data-h]', d).forEach(b => b.onclick = () => { d.close(); sure('Hủy lần trả nợ này?', 'Số tiền sẽ cộng lại vào nợ của khách và trừ khỏi ca.', 'Hủy lần trả', async () => { await api('kh_tra_huy', {id: +b.dataset.h}); toast('Đã hủy lần trả nợ'); lai(); }); });
+  $$('[data-dh]', d).forEach(b => b.onclick = () => { d.close(); sure('Hủy lần điều chỉnh này?', 'Nợ của khách trở về như trước khi điều chỉnh.', 'Hủy điều chỉnh', async () => { await api('kh_dc_huy', {id: +b.dataset.dh}); toast('Đã hủy điều chỉnh'); lai(); }); });
 });
+// Chủ quán điều chỉnh nợ (nhập nợ cũ trong sổ, bớt cho khách, xóa nợ): cần mã PIN, không tính vào két hay doanh thu
+function dcNo(k, xong) {
+  let cach = k.no > 0 ? 'giam' : 'tang';
+  modal('Điều chỉnh nợ · ' + k.name, `<div class="kv to"><span>Đang nợ</span><span>${f(k.no)}</span></div><div class="g2 kb" style="margin:12px 0">${[['tang', 'Tăng nợ'], ['giam', 'Giảm nợ']].map(x => `<button type="button" data-c="${x[0]}">${x[1]}</button>`).join('')}</div>
+    <label class="f"><span>Số tiền</span><input id="dv" class="tien" inputmode="numeric" autofocus autocomplete="off" style="font-size:22px;font-weight:700"></label><div class="chips" style="margin-top:-4px"><button type="button" id="dh1" style="min-height:44px">Xóa hết nợ ${f(k.no)}</button></div>
+    <label class="f"><span>Lý do</span><input id="dg" autocomplete="off" placeholder="Ví dụ: nợ cũ trong sổ, bớt cho khách quen"></label><div class="kv to" style="margin-top:8px"><span>Sau điều chỉnh còn nợ</span><span id="dcon"></span></div><p class="sm mute">Chỉ chủ quán làm được. Không tính vào két hay doanh thu.</p>`,
+    [{t: 'Lưu điều chỉnh', go: async d => { const v = so($('#dv', d).value), con = await api('kh_dc', {kh_id: k.id, tang: cach === 'tang' ? v : -v, note: $('#dg', d).value}); toast(`Đã điều chỉnh. ${k.name} còn nợ ${f(con)}`); xong(); }}],
+    d => { const ve = () => { $$('[data-c]', d).forEach(b => b.classList.toggle('on2', b.dataset.c === cach)); $('#dh1', d).hidden = cach !== 'giam' || !k.no; const v = so($('#dv', d).value); $('#dcon', d).textContent = f(cach === 'tang' ? k.no + v : k.no - v); };
+      $$('[data-c]', d).forEach(b => b.onclick = () => { cach = b.dataset.c; ve(); }); $('#dh1', d).onclick = () => { $('#dv', d).value = f(k.no); ve(); }; $('#dv', d).addEventListener('input', ve); ve(); });
+}
 function traNo(k, xong) {
   if (!S.shift) return moCa();
   let cach = 'cash';
@@ -859,7 +871,7 @@ function traNo(k, xong) {
 function pNo(k, tu) {
   const s = S.settings, L = k.ls.slice(tu);
   return `<div class="hd"><h1>${esc(s.shop)}</h1>${s.phone ? `<div class="c">ĐT: ${esc(s.phone)}</div>` : ''}<div class="ke"></div><div class="c lon">BẢNG KÊ GHI NỢ</div><div class="c b">${esc(k.name)}${k.phone ? ' - ' + esc(k.phone) : ''}</div><div class="c">In lúc ${gio(S.now)} ${ngay(S.now)}</div>
-  <table class="mh"><tr class="dau"><td>Ngày</td><td>Nội dung</td><td class="r">Số tiền</td></tr>${L.map(x => `<tr><td>${ngay(x.ts).slice(0, 5)}</td><td>${x.loai === 'no' ? esc(x.code) : 'Đã trả'}</td><td class="r">${x.loai === 'no' ? '' : '-'}${f(x.amount)}</td></tr>`).join('')}</table>
+  <table class="mh"><tr class="dau"><td>Ngày</td><td>Nội dung</td><td class="r">Số tiền</td></tr>${L.map(x => `<tr><td>${ngay(x.ts).slice(0, 5)}</td><td>${x.loai === 'no' ? esc(x.code) : x.loai === 'dc' ? 'Điều chỉnh' : 'Đã trả'}</td><td class="r">${x.loai === 'tra' || x.amount < 0 ? '-' : ''}${f(Math.abs(x.amount))}</td></tr>`).join('')}</table>
   <table><tr class="to"><td class="r">Còn nợ:</td><td class="r" style="width:38%">${f(k.no)}</td></tr></table><div class="r"><i>${chuSo(k.no)}</i></div>${coQR() && k.no > 0 ? `<div class="ke"></div><div class="c b">Quét mã để chuyển khoản</div>${khoiQR(k.no, k.name, '62%')}` : ''}<div class="c b" style="margin-top:8px">${esc(s.footer)}</div></div>`;
 }
 
