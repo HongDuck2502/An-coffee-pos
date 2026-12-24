@@ -34,7 +34,7 @@ HOST = '127.0.0.1'  # chỉ chính máy này mở được
 XA_PORT = int(os.environ.get('POS_XA_PORT') or 8099)  # cổng cho điện thoại, máy khác trong mạng quán (bật trong Cài đặt, phải đăng nhập)
 PORT = int(os.environ.get('POS_PORT') or 8090)
 LOCK = threading.Lock()
-VERSION = '1.5.0'
+VERSION = '1.5.1'
 KHO = 'HongDuck2502/An-coffee-pos'  # kho GitHub chứa bản cập nhật, dạng 'tài-khoản/tên-kho'. Trống thì ẩn phần cập nhật
 NGUON = os.environ.get('POS_NGUON') or (KHO and 'https://raw.githubusercontent.com/%s/main/' % KHO)
 TEP = ('server.py', 'index.html', 'HUONG_DAN.md', 'chung-chi.pem')  # chỉ những tệp này được thay khi cập nhật
@@ -163,6 +163,8 @@ def init_db():
             c.execute("alter table lines add column them text default ''")
         if 'dang' not in cot('shifts'):  # người đang đứng quầy, đổi được giữa ca
             c.execute("alter table shifts add column dang text default ''")
+        if 'lay' not in cot('shifts'):  # tiền lấy ra khỏi két khi chốt ca; null: ca chốt trước khi có phần này
+            c.execute('alter table shifts add column lay integer')
         if 'thu_ngan' not in cot('orders'):
             c.execute("alter table orders add column thu_ngan text default ''")
         if 'nguoi' not in cot('cancels'):
@@ -775,6 +777,10 @@ def a_void(c, d):
         raise E('Cần ghi lý do hủy hóa đơn')
     if not s or s['id'] != o['shift_id']:
         raise E('Ca của hóa đơn này đã chốt nên không hủy được')
+    if o['ghi_no']:  # nợ của hóa đơn này đã trả hoặc đã giảm thì hủy sẽ làm khách nợ âm
+        k = one(c, 'select k.name, %s no from khach k where k.id=? and k.active=1' % NO_KH, (o['kh_id'],))
+        if k and k['no'] < o['ghi_no']:
+            raise E('%s đã trả hoặc được giảm nợ của hóa đơn này. Vào Khách hàng, hủy lần trả hoặc lần giảm nợ đó trước rồi mới hủy hóa đơn.' % k['name'])
     c.execute("update orders set status='void', void_reason=?, ql_ban=case when ql_ban='-' then '-' else '' end where id=?", (text(d, 'reason'), o['id']))
     if setting(c, 'ql_url'):
         CO_BAO.set()
@@ -807,8 +813,12 @@ def a_shift_close(c, d):
         raise E('Chưa mở ca')
     if d.get('counted') in (None, ''):
         raise E('Hãy đếm và nhập tiền mặt trong két')
-    c.execute('update shifts set closed=?, counted=?, note=?, summary=? where id=?',
-              (now(), money(d['counted'], 'Tiền đếm được'), text(d, 'note'),
+    dem = money(d['counted'], 'Tiền đếm được')
+    lay = None if d.get('lay') is None else money(d['lay'], 'Tiền lấy ra')
+    if lay is not None and lay > dem:
+        raise E('Trong két chỉ có %s, không lấy ra nhiều hơn được' % '{:,}'.format(dem))
+    c.execute('update shifts set closed=?, counted=?, lay=?, note=?, summary=? where id=?',
+              (now(), dem, lay, text(d, 'note'),
                json.dumps(shift_sum(c, s), ensure_ascii=False), s['id']))
     return a_shift_last(c, d)
 
@@ -936,7 +946,9 @@ def a_kh_dc(c, d):
         raise E('Hãy nhập số tiền điều chỉnh')
     if abs(tang) > 1000000000:
         raise E('Số tiền quá lớn')
-    if k['no'] + tang < 0:
+    if tang < 0 and k['no'] <= 0:
+        raise E('Khách không còn nợ để giảm')
+    if tang < 0 and k['no'] + tang < 0:
         raise E('Khách chỉ đang nợ %s, không giảm quá số đó được' % '{:,}'.format(k['no']))
     if not note:
         raise E('Hãy ghi lý do điều chỉnh')
@@ -1813,7 +1825,7 @@ def ql_gui(d):
             ghi.insert(0, 'Doanh thu đã trừ ghi nợ %s, cộng thu nợ %s' % ('{:,}'.format(no), '{:,}'.format(tra_c + tra_b)))
         ql_goi('/api/staff/ket/submit', {
             'tok': tok, 'dau': u['start'] + u['thu'], 'doanh_thu': u['total'] - no + tra_c + tra_b, 'ck': u['bank'] + u['card'] + tra_b, 'chi': u['chi'],
-            'chi_note': chi[:120], 'dem': s['counted'], 'de_lai': money(d.get('de_lai'), 'Tiền để lại két'), 'giao': text(d, 'giao')[:40],
+            'chi_note': chi[:120], 'dem': s['counted'], 'de_lai': money(d.get('de_lai'), 'Tiền để lại két') if s['lay'] is None else s['counted'] - s['lay'], 'giao': text(d, 'giao')[:40],
             'note': '. '.join(x for x in ghi if x)[:300], 'photos': [d.get('anh')]})
     with LOCK:
         c = connect()
