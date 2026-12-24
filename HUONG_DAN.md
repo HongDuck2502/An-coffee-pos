@@ -82,6 +82,17 @@ Hóa đơn ghi nợ tính vào doanh thu ngày bán nhưng không vào két. Ti�
 
 **Điều chỉnh nợ (chỉ chủ quán):** chạm vào khách, bấm **Điều chỉnh nợ**, chọn *Tăng nợ* (ví dụ nhập nợ cũ trong sổ) hoặc *Giảm nợ* (bớt cho khách, *Xóa hết nợ*), nhập số tiền và lý do. Cần mã PIN chủ quán; chưa đặt PIN thì phải đặt trước ở *Cài đặt*. Trên điện thoại chỉ tài khoản chủ quán làm được. Điều chỉnh không tính vào két hay doanh thu. Lần điều chỉnh hiện trong lịch sử của khách, bấm *Hủy* cạnh nó để bỏ.
 
+## Tự tặng món theo ngày
+
+Ví dụ thứ 4 gọi mì cay tặng trà chanh. Đúng ngày, mỗi phần mì cay thêm vào đơn thì phần mềm **tự thêm một trà chanh tặng giá 0** và báo trên màn hình, gọi ở máy quầy hay điện thoại đều vậy. Món tặng đi theo phiếu chế biến và hóa đơn như món thường.
+
+- Bớt mì cay thì món tặng chưa báo chế biến tự bớt theo. Món tặng đã báo thì phần mềm nhắc để tự hủy.
+- Khách không lấy thì xóa món tặng khỏi đơn như món thường.
+- Không bấm tay thêm món tặng quá số mì cay trong đơn được, nên không bị tặng hai lần.
+- Món tặng đang báo hết thì không thêm được, màn hình bán hàng hiện chữ đỏ để nhân viên biết mà báo khách.
+
+Đổi ngày, nhóm món, món tặng hoặc tắt: *Cài đặt → Tự tặng món theo ngày*. Món tặng phải là món giá 0 trong thực đơn.
+
 ## Mức đường, mức đá
 
 Khi gọi món, đường và đá nằm chung khối *Topping*, bấm mốc 0, 30, 50 hoặc 70%. Không bấm nghĩa là bình thường. Mốc đã chọn in đậm trên tem và có trên phiếu pha chế. Muốn 2 cốc cùng món khác mức: chạm vào món trong đơn rồi bấm *Mỗi phần một khác*.
@@ -96,7 +107,7 @@ Khách muốn quét mã trên giấy thì lúc thanh toán chọn *Chuyển kho�
 
 ## Thông báo về điện thoại
 
-Máy bán hàng báo về điện thoại của bạn khi **khách vào** (bàn trống được thêm món đầu tiên), khi **khách thanh toán** (bàn, số tiền, cách trả, thu ngân) và khi **hủy món** đã báo chế biến (món, tiền, lý do, người hủy).
+Máy bán hàng báo về điện thoại của bạn khi **khách vào** (bàn trống được thêm món đầu tiên), khi **khách thanh toán** (bàn, số tiền, cách trả, thu ngân) và khi **hủy món** đã báo chế biến (món, tiền, lý do, người hủy). Mục *Chốt ca, chi tiền từ két* báo khi chốt ca (doanh thu, thừa thiếu, tiền lấy ra, tiền còn lại), khi chi tiền từ két, khi tiền đầu ca lệch với ca trước để lại và khi sao lưu ra USB bị lỗi.
 
 1. Cài app **ntfy** trên điện thoại (App Store hoặc CH Play).
 2. Ở máy bán hàng vào **Cài đặt → Thông báo về điện thoại**: bấm *Tạo tên mới* (hoặc nhập tên kênh đang dùng cho app quản lý quán để mọi tin về một chỗ), tick các mục muốn báo rồi *Lưu cài đặt*.
@@ -119,6 +130,8 @@ Sau đó trên điện thoại bật Tailscale, mở địa chỉ đó (địa c
 **Chuông báo chế biến trên laptop:** laptop có loa kêu "ting ting" mỗi khi **điện thoại** báo chế biến (món báo ở máy quầy thì không kêu, máy quầy cũng không kêu). Máy quầy phải bật *Điện thoại vào POS* như trên. Chép file `Chuong-laptop.bat` vào laptop, bấm đúp, lần đầu nhập IP máy quầy (nhớ cho các lần sau). Một cửa sổ nhỏ *Chuông báo chế biến* mở ra, hiện **● Đang nghe** và danh sách bàn vừa báo; thu nhỏ được nhưng đừng đóng. Bấm *Thử chuông* để chỉnh âm lượng loa. Không cần đăng nhập; máy quầy tắt rồi bật lại thì cửa sổ tự nối lại. Lần chạy đầu file hỏi *Tự mở cửa sổ chuông mỗi khi bật laptop?*, bấm **C** là xong: laptop bật lên tự mở cửa sổ, máy quầy chưa bật thì cửa sổ chờ và tự nối khi máy quầy lên. Muốn bỏ tự mở: bấm Windows + R, gõ `shell:startup`, xóa lối tắt *An Coffee Chuong*. Chỉ để một cửa sổ chuông, mở hai cửa sổ thì kêu hai lần. Cửa sổ chuông gần như không tốn gì: trong lúc chờ không chạy gì cả, mỗi lần hỏi máy quầy chỉ vài trăm byte. Mở bằng trình duyệt thường (`http://IP-máy-quầy:8099/#/chuong`) cũng được, nhưng phải bấm *Bật chuông* một lần mỗi khi mở trang.
 
 ## Nhân viên mở ca
+
+Lúc mở ca, phần mềm hiện *Ca trước để lại* bao nhiêu và báo ngay nếu đếm thừa hoặc thiếu. Vẫn mở ca được khi lệch; số lệch hiện ở *Ca & két*, in trên phiếu chốt ca và báo về điện thoại.
 
 Đã nối app quản lý quán (xem *Cách nối* bên dưới) thì nhân viên mở ca bằng tên và **mã PIN chấm công** của mình: *Ca & két → Mở ca*, chạm vào tên, nhập PIN, nhập tiền trong két. Danh sách nhân viên và PIN lấy từ app quản lý, không phải nhập lại ở đây. Ai chưa có PIN thì đặt ở app quản lý.
 
@@ -164,7 +177,11 @@ Hóa đơn và phiếu chế biến dùng máy in nhiệt chuẩn ESC/POS, khôn
 
 ## Dữ liệu
 
-Nằm trong `du-lieu/pos.db`. Mỗi ngày phần mềm tự sao lưu một bản vào `du-lieu/sao-luu/`, giữ 30 bản. Nên chép thư mục `du-lieu` ra USB mỗi tuần.
+Nằm trong `du-lieu/pos.db`. Mỗi ngày phần mềm tự sao lưu một bản vào `du-lieu/sao-luu/`, giữ 30 bản. 
+
+**Sao lưu ra USB (nên bật):** cắm một USB để luôn ở máy quầy, vào *Cài đặt → Sao lưu ra USB → Chọn USB*, chạm vào USB rồi bấm *Dùng nơi này*. Phần mềm tự chép dữ liệu và ảnh món mỗi ngày và sau mỗi lần chốt ca, giữ 30 ngày gần nhất. USB bị rút hoặc hỏng thì trang *Ca & két* hiện chữ đỏ, điện thoại cũng nhận tin (nếu đã bật mục chốt ca). USB có toàn bộ hóa đơn và công nợ nên đừng cho mượn.
+
+**Lấy lại dữ liệu từ USB:** tắt phần mềm, chép tệp `pos_nămthángngày.db` mới nhất trong USB vào thư mục `du-lieu`, đổi tên thành `pos.db`; chép thư mục `anh` trong USB vào `du-lieu`.
 
 ## Chuyển dữ liệu sang máy khác
 

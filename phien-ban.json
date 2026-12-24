@@ -1,10 +1,10 @@
 {
- "version": "1.5.1",
- "note": "Chốt ca: thêm tiền lấy ra và tiền còn lại trong két; chặn nợ khách bị âm khi hủy hóa đơn",
+ "version": "1.6.0",
+ "note": "Thứ 4 gọi mì cay tự thêm trà chanh tặng; sao lưu ra USB; so tiền đầu ca với ca trước; báo điện thoại khi chốt ca, chi tiền từ két",
  "files": {
-  "server.py": "dab11dcec2b0355c57864fb8d6aa2666452032bec363a345c62a790963ed3a18",
-  "index.html": "c25d655cfb645d37db28f5bd8442adfb06062e844f638e253bc0f439e8090b06",
-  "HUONG_DAN.md": "0b8d853dcd2f8787d1505cb1fda055c380fd26b2fb5750ff221c665baf00be8e",
+  "server.py": "4ae7e42d054f5056cc1203af23ed9323de0f23a8ca0c57e2064687897b9c29de",
+  "index.html": "0dc4d2b74cdef2ac96e0dc40a6f4f33e8fadeb2ac2b9fc8e43c4a8456116f67b",
+  "HUONG_DAN.md": "e51cbe87bc0bed4932ae05e7bcd2fa3c02da2b234af763208922ad158476dd0c",
   "chung-chi.pem": "09779d43b12d2d09cc5ccb8469580a2408693926d81ddab456bf9b9849930688"
  }
 }

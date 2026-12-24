@@ -34,7 +34,7 @@ HOST = '127.0.0.1'  # chỉ chính máy này mở được
 XA_PORT = int(os.environ.get('POS_XA_PORT') or 8099)  # cổng cho điện thoại, máy khác trong mạng quán (bật trong Cài đặt, phải đăng nhập)
 PORT = int(os.environ.get('POS_PORT') or 8090)
 LOCK = threading.Lock()
-VERSION = '1.5.1'
+VERSION = '1.6.0'
 KHO = 'HongDuck2502/An-coffee-pos'  # kho GitHub chứa bản cập nhật, dạng 'tài-khoản/tên-kho'. Trống thì ẩn phần cập nhật
 NGUON = os.environ.get('POS_NGUON') or (KHO and 'https://raw.githubusercontent.com/%s/main/' % KHO)
 TEP = ('server.py', 'index.html', 'HUONG_DAN.md', 'chung-chi.pem')  # chỉ những tệp này được thay khi cập nhật
@@ -98,9 +98,11 @@ DEFAULTS = {'shop': 'An Coffee & Food', 'address': '', 'phone': '', 'footer': 'A
             'prn_bill': '', 'prn_pc': '', 'prn_bep': '', 'prn_k3': '', 'prn_k4': '',
             'prn_tem': '', 'tem_w': '50', 'tem_h': '30',  # tem dán cốc, mm. prn_tem trống: tự tìm MAYTEM, '-': không in
             'so_mv': '8',  # số ô mang về hiện sẵn
-            'bao_huy': '0', 'bao_kenh': '', 'bao_vao': '0', 'bao_tt': '0', 'xa_bat': '0',  # báo về điện thoại qua app ntfy: hủy món, khách vào, thanh toán
+            'bao_huy': '0', 'bao_kenh': '', 'bao_vao': '0', 'bao_tt': '0', 'bao_ca': '0', 'xa_bat': '0',  # báo về điện thoại qua app ntfy: hủy món, khách vào, thanh toán
             # Mã QR chuyển khoản theo chuẩn VietQR
             'qr_bat': '0', 'qr_bin': '', 'qr_stk': '', 'qr_ten': '', 'qr_nd': 'An Coffee', 'qr_tt': '1', 'qr_tam': '1',
+            # Tự tặng món: gọi món thuộc nhóm tang_grp vào các thứ tang_thu (1 là thứ 2, 7 là chủ nhật) thì thêm món tang_mon giá 0
+            'tang_bat': '0', 'tang_thu': '3', 'tang_grp': '', 'tang_mon': '',
             'ql_url': ''}  # địa chỉ app quản lý quán, ví dụ http://192.168.1.20:8080
 KHU = ('pc', 'bep', 'k3', 'k4')
 LOAI = {'duong': 'Đường', 'da': 'Đá'}
@@ -147,6 +149,10 @@ def setting(c, k):
     return one(c, 'select value from settings where key=?', (k,))['value']
 
 
+def gia_0(it):
+    return all(not x['p'] for x in json.loads(it['sizes']))
+
+
 def init_db():
     os.makedirs(DATA, exist_ok=True)
     c = connect()
@@ -165,6 +171,8 @@ def init_db():
             c.execute("alter table shifts add column dang text default ''")
         if 'lay' not in cot('shifts'):  # tiền lấy ra khỏi két khi chốt ca; null: ca chốt trước khi có phần này
             c.execute('alter table shifts add column lay integer')
+        if 'truoc' not in cot('shifts'):  # tiền ca trước để lại, để so với tiền đầu ca; null: không biết
+            c.execute('alter table shifts add column truoc integer')
         if 'thu_ngan' not in cot('orders'):
             c.execute("alter table orders add column thu_ngan text default ''")
         if 'nguoi' not in cot('cancels'):
@@ -195,11 +203,23 @@ def init_db():
         if 'ghi_no' not in cot('orders'):
             c.execute('alter table orders add column kh_id integer default 0')
             c.execute('alter table orders add column ghi_no integer default 0')
+        bao_ca_moi = not one(c, "select 1 x from settings where key='bao_ca'")
         for k, v in DEFAULTS.items():
             c.execute('insert or ignore into settings values(?,?)', (k, v))
+        if bao_ca_moi and setting(c, 'bao_kenh'):  # máy đang nhận thông báo thì nhận luôn tin chốt ca
+            c.execute("update settings set value='1' where key='bao_ca'")
         if not one(c, "select 1 x from settings where key='le_bep_14'"):  # đổi một lần: lề đầu phiếu 20 mm -> 14 mm, ai tự chỉnh số khác thì giữ
             c.execute("update settings set value='14' where key='le_bep' and value='20'")
             c.execute("insert into settings values('le_bep_14','1')")
+        # Một lần: quán đã có món tặng trà chanh giá 0 thì bật sẵn chương trình thứ 4 mua mì cay
+        if not one(c, "select 1 x from settings where key='tang_dat'"):
+            q = next((i for i in rows(c, 'select * from items where active=1 and topping=0 order by id')
+                      if 'trà chanh' in i['name'].lower() and 'tặng' in i['name'].lower() and gia_0(i)), None)
+            g = next((i['grp'] for i in rows(c, 'select grp from items where active=1') if i['grp'].strip().lower() == 'mì cay'), None)
+            if q and g:
+                for k, v in (('tang_bat', '1'), ('tang_thu', '3'), ('tang_grp', g), ('tang_mon', str(q['id']))):
+                    c.execute('update settings set value=? where key=?', (v, k))
+                c.execute("insert into settings values('tang_dat','1')")
         # Máy mới: nạp sẵn thực đơn và bàn đi kèm gói cài
         f = os.path.join(BASE, 'thuc-don-san.json')
         if os.path.exists(f) and not one(c, 'select 1 x from items') and not one(c, 'select 1 x from tables'):
@@ -242,6 +262,135 @@ def auto_backup():
         do_backup('tudong')
     for f in sorted(f for f in os.listdir(BACKUP) if f.endswith('_tudong.db'))[:-30]:
         os.remove(os.path.join(BACKUP, f))
+
+
+SL, CO_SL = {'loi': ''}, threading.Event()  # sao lưu ra ổ khác: lỗi lần gần nhất; có việc cần chép ngay
+TEN_SL = 'An Coffee sao luu'
+
+
+def sl_doc(c, k):
+    r = one(c, 'select value from settings where key=?', (k,))
+    return r['value'] if r else ''
+
+
+def sao_ngoai():
+    """Chép dữ liệu và ảnh món sang thư mục ở ổ khác (USB...). Chép ngoài LOCK vì USB có thể chậm. Trả về True nếu xong hoặc không bật."""
+    with LOCK:
+        c = connect()
+        noi = sl_doc(c, 'sl_dir')
+        c.close()
+        if not noi:
+            SL['loi'] = ''
+            return True
+        tam = None
+        try:
+            tam = do_backup('ngoai')
+        except (OSError, sqlite3.Error) as e:
+            loi = str(e)
+    try:
+        if not tam:
+            raise OSError(loi)
+        if not os.path.isdir(noi):
+            raise OSError('không thấy thư mục %s, USB có thể đã bị rút' % noi)
+        dich = os.path.join(noi, 'pos_%s.db' % today().replace('-', ''))
+        shutil.copyfile(tam, dich + '.tam')
+        k = sqlite3.connect(dich + '.tam')
+        try:
+            if k.execute('pragma quick_check').fetchone()[0] != 'ok':
+                raise OSError('bản chép bị hỏng')
+        finally:
+            k.close()
+        os.replace(dich + '.tam', dich)
+        for f in sorted(f for f in os.listdir(noi) if re.match(r'^pos_\d{8}\.db$', f))[:-30]:
+            os.remove(os.path.join(noi, f))
+        if os.path.isdir(ANH):
+            os.makedirs(os.path.join(noi, 'anh'), exist_ok=True)
+            co = set(os.listdir(os.path.join(noi, 'anh')))
+            for f in os.listdir(ANH):
+                if f not in co:
+                    shutil.copyfile(os.path.join(ANH, f), os.path.join(noi, 'anh', f + '.tam'))
+                    os.replace(os.path.join(noi, 'anh', f + '.tam'), os.path.join(noi, 'anh', f))
+        loi = ''
+    except (OSError, sqlite3.Error) as e:
+        loi = str(e)
+    finally:
+        if tam:
+            try:
+                os.remove(tam)
+            except OSError:
+                pass
+    with LOCK:
+        c = connect()
+        with c:
+            if not loi:
+                c.execute("insert or replace into settings values('sl_luc',?)", (now(),))
+            elif sl_doc(c, 'sl_bao') != today():  # nhắc điện thoại mỗi ngày một lần
+                c.execute("insert or replace into settings values('sl_bao',?)", (today(),))
+                them_bao(c, 'ca', 'Chưa sao lưu được dữ liệu POS', 'Máy quầy không chép được sang USB: %s' % loi, 4)
+        c.close()
+        SL['loi'] = loi
+        DOI[0] += 1
+    return not loi
+
+
+def sl_nen():
+    """Chép khi mở phần mềm, sang ngày mới và sau mỗi lần chốt ca. Không được thì 10 phút thử lại."""
+    xong = ''
+    while True:
+        if CO_SL.wait(600):
+            CO_SL.clear()
+            xong = ''
+        if xong != today():
+            try:
+                if sao_ngoai():
+                    xong = today()
+            except Exception as e:  # noqa
+                SL['loi'] = str(e)
+                print('Không sao lưu ra ổ khác được:', e, flush=True)
+
+
+def a_sl_o(c, d):
+    """Các ổ khác với ổ đang chứa dữ liệu, để chọn nơi sao lưu."""
+    if os.name != 'nt':
+        return []
+    import ctypes
+    k = ctypes.windll.kernel32
+    k.SetErrorMode(1)  # đầu đọc thẻ trống thì đừng hiện hộp thoại của Windows
+    out = []
+    for i in range(2, 26):
+        o = chr(65 + i) + ':\\'
+        loai = k.GetDriveTypeW(o)
+        if loai not in (2, 3, 4) or os.path.splitdrive(os.path.abspath(DATA))[0].upper() == o[:2]:
+            continue
+        try:
+            trong = shutil.disk_usage(o).free
+        except OSError:
+            continue
+        ten = ctypes.create_unicode_buffer(261)
+        k.GetVolumeInformationW(o, ten, 261, None, None, None, None, 0)
+        out.append({'dir': o + TEN_SL, 'o': o[:2], 'ten': ten.value, 'loai': {2: 'USB', 3: 'Ổ cứng', 4: 'Ổ mạng'}[loai], 'gb': round(trong / 1e9, 1)})
+    return out
+
+
+def a_sl_dat(c, d):
+    noi = text(d, 'dir')
+    if noi:
+        if not os.path.isabs(noi):
+            raise E('Hãy ghi đường dẫn đầy đủ, ví dụ E:\\' + TEN_SL)
+        goc = os.path.normcase(os.path.realpath(DATA))
+        if (os.path.normcase(os.path.realpath(noi)) + os.sep).startswith(goc + os.sep):
+            raise E('Hãy chọn nơi nằm ngoài thư mục dữ liệu của phần mềm')
+        try:
+            os.makedirs(noi, exist_ok=True)
+            thu = os.path.join(noi, 'thu.tam')
+            with open(thu, 'w') as f:
+                f.write('ok')
+            os.remove(thu)
+        except OSError as e:
+            raise E('Không ghi được vào nơi này: %s' % e)
+    c.execute("insert or replace into settings values('sl_dir',?)", (noi,))
+    c.execute("delete from settings where key in ('sl_luc','sl_bao')")
+    SL['loi'] = ''
 
 
 # ------------------------------------------------------------ đọc trạng thái
@@ -300,6 +449,7 @@ def state(c):
             'opts': cac_opt(c), 'nhom': nhom(c), 'cho_gui': cho, 'may_tem': may_tem(c),
             'tables': rows(c, 'select * from tables where active=1 order by id'), 'khach': ds_khach(c),
             'items': items, 'shift': s, 'kitchen': kitchen, 'now': now(),
+            'de_lai': None if s else de_lai(c), 'tang': tang_nay(c), 'sl': dict(SL, dir=sl_doc(c, 'sl_dir'), luc=sl_doc(c, 'sl_luc')),
             'version': VERSION, 'update': bool(NGUON), 'autostart': tu_mo(),
             'orders': [full(c, o) for o in rows(c, "select * from orders where status='open' order by id")]}
 
@@ -390,6 +540,64 @@ def kiem_opt(c, iid, grp, chon):
                                              'tối đa %d' % o['max'] if n > o['min'] else 'ít nhất %d' % o['min']))
 
 
+TANG = {}  # việc món tặng vừa tự làm trong thao tác này, để màn hình báo cho nhân viên
+
+
+def tang_nay(c):
+    """Chương trình tặng món của hôm nay, hoặc None."""
+    if setting(c, 'tang_bat') != '1' or str(datetime.date.today().isoweekday()) not in setting(c, 'tang_thu').split(','):
+        return None
+    q = one(c, 'select * from items where id=? and active=1', (setting(c, 'tang_mon'),))
+    return {'nhom': setting(c, 'tang_grp'), 'id': q['id'] if q else 0, 'ten': q['name'] if q else '', 'het': not q or bool(q['out'])}
+
+
+def dem_tang(c, oid, t):
+    r = one(c, 'select coalesce(sum(case when grp=? and item_id<>? then qty end),0) mua, coalesce(sum(case when item_id=? then qty end),0) qua '
+               'from lines where order_id=?', (t['nhom'], t['id'], t['id'], oid))
+    return r['mua'], r['qua']
+
+
+def kiem_tang(c, oid, iid, n):
+    """Ngày tặng: món tặng đã tự thêm, bấm tay thêm nữa thì không cho quá số món mua."""
+    t = tang_nay(c)
+    if t and iid == t['id'] and n > 0:
+        mua, qua = dem_tang(c, oid, t) if oid else (0, 0)
+        if qua + n > mua:
+            raise E('Món tặng tự thêm khi gọi %s. Đơn này có %d %s, đã tặng %d.' % (t['nhom'], mua, t['nhom'], qua))
+
+
+def theo_tang(c, oid, grp, iid, doi):
+    """Đơn vừa thêm (doi > 0) hoặc bớt (doi < 0) món thuộc nhóm được tặng thì thêm hoặc bớt món tặng theo."""
+    t = tang_nay(c)
+    if not t or not doi or grp != t['nhom'] or iid == t['id']:
+        return
+    mua, qua = dem_tang(c, oid, t)
+    ghi = lambda k, n: TANG.update({k: TANG.get(k, 0) + n, 'ten': t['ten'] or 'món tặng'})
+    if doi > 0:
+        n = min(doi, max(0, mua - qua))
+        if not n:
+            return
+        if t['het']:
+            return ghi('het', n)
+        x = one(c, "select id from lines where order_id=? and item_id=? and price=0 and tops='[]' and note='' and them='' and qty+?<=999", (oid, t['id'], n))
+        if x:
+            c.execute('update lines set qty=qty+? where id=?', (n, x['id']))
+        else:
+            q = one(c, 'select * from items where id=?', (t['id'],))
+            c.execute('insert into lines(order_id,item_id,name,grp,khu,size,price,qty) values(?,?,?,?,?,?,0,?)',
+                      (oid, q['id'], q['name'], q['grp'], q['khu'], json.loads(q['sizes'])[0]['n'], n))
+        return ghi('them', n)
+    con = min(-doi, max(0, qua - mua))
+    for x in rows(c, 'select * from lines where order_id=? and item_id=? and qty>sent order by id desc', (oid, t['id'])):
+        n = min(con, x['qty'] - x['sent'])
+        if n:
+            c.execute('delete from lines where id=?' if n == x['qty'] else 'update lines set qty=qty-%d where id=?' % n, (x['id'],))
+            con -= n
+            ghi('bot', n)
+    if con:  # món tặng đã báo chế biến thì để người đứng quầy tự quyết
+        ghi('du', con)
+
+
 def a_line_add(c, d):
     if d.get('phan'):  # nhiều phần cùng món, mỗi phần chọn khác nhau: ghi hết hoặc không ghi gì
         oid = d.get('order_id')
@@ -422,6 +630,7 @@ def a_line_add(c, d):
             raise E('Số mang về không hợp lệ')
         co = one(c, "select id from orders where table_id is null and no=? and status='open' order by id limit 1", (mv,))
         oid = co and co['id']
+    kiem_tang(c, oid, it['id'], qty)
     if oid:
         get_order(c, oid)
     else:
@@ -437,6 +646,7 @@ def a_line_add(c, d):
     else:
         c.execute('insert into lines(order_id,item_id,name,grp,khu,size,tops,note,price,qty) values(?,?,?,?,?,?,?,?,?,?)',
                   (oid, it['id'], it['name'], it['grp'], it['khu'], sizes[n]['n'], tops, note, price, qty))
+    theo_tang(c, oid, it['grp'], it['id'], qty)
     return {'order_id': oid}
 
 
@@ -528,6 +738,7 @@ def a_line_set(c, d):
     qty, ticket = money(d.get('qty'), 'Số lượng'), None
     if qty > 999:
         raise E('Số lượng tối đa 999')
+    kiem_tang(c, o['id'], x['item_id'], qty - x['qty'])
     s = open_shift(c)
     ng = d.get('_nguoi') or ((s['dang'] or s['who']) if s else '')
     bo = x['qty'] - max(qty, x['sent'])  # phần chưa báo chế biến bị bớt: không cần lý do nhưng ghi lại cho chủ quán xem
@@ -556,6 +767,7 @@ def a_line_set(c, d):
         c.execute('update lines set qty=?, sent=min(sent,?), done=min(done,?) where id=?', (qty, qty, qty, x['id']))
     else:
         c.execute('delete from lines where id=?', (x['id'],))
+    theo_tang(c, o['id'], x['grp'], x['item_id'], qty - x['qty'])
     oid = o['id']
     if not one(c, 'select 1 x from lines where order_id=?', (oid,)):  # hết món thì trả bàn trống
         c.execute('delete from orders where id=?', (oid,))
@@ -786,13 +998,26 @@ def a_void(c, d):
         CO_BAO.set()
 
 
+def de_lai(c):
+    """Tiền ca vừa rồi để lại trong két; None nếu ca đó chốt trước khi có phần lấy tiền ra."""
+    s = one(c, 'select who, closed, counted, lay from shifts where closed is not null order by id desc limit 1')
+    return {'v': s['counted'] - s['lay'], 'who': s['who'], 'closed': s['closed']} if s and s['lay'] is not None else None
+
+
+def mo_ca(c, ten, dau):
+    t = de_lai(c)
+    c.execute('insert into shifts(who,opened,day,start,dang,truoc) values(?,?,?,?,?,?)', (ten, now(), today(), dau, ten, t and t['v']))
+    if t and t['v'] != dau:
+        them_bao(c, 'ca', 'Tiền đầu ca lệch %s đ · %s' % ('{:+,}'.format(dau - t['v']), ten),
+                 'Ca trước (%s) để lại %s đ\nĐếm lúc mở ca %s: %s đ' % (t['who'], '{:,}'.format(t['v']), now()[11:16], '{:,}'.format(dau)), 4)
+
+
 def a_shift_open(c, d):
     if open_shift(c):
         raise E('Đang có ca mở')
     if not text(d, 'who'):
         raise E('Hãy ghi tên người thu ngân')
-    c.execute('insert into shifts(who,opened,day,start,dang) values(?,?,?,?,?)',
-              (text(d, 'who'), now(), today(), money(d.get('start'), 'Tiền đầu ca'), text(d, 'who')))
+    mo_ca(c, text(d, 'who'), money(d.get('start'), 'Tiền đầu ca'))
 
 
 def a_cash_move(c, d):
@@ -805,6 +1030,9 @@ def a_cash_move(c, d):
         raise E('Hãy ghi lý do thu/chi')
     c.execute('insert into cash_moves(shift_id,kind,amount,note,ts) values(?,?,?,?,?)',
               (s['id'], d['kind'], amount, text(d, 'note'), now()))
+    if d['kind'] == 'chi':
+        them_bao(c, 'ca', 'Chi từ két · %s đ' % '{:,}'.format(amount), 'Lý do: %s\nThu ngân: %s, lúc %s\nTrong két còn phải có %s đ' % (
+            text(d, 'note'), s['dang'] or s['who'], now()[11:16], '{:,}'.format(shift_sum(c, s)['expected'])))
 
 
 def a_shift_close(c, d):
@@ -817,9 +1045,17 @@ def a_shift_close(c, d):
     lay = None if d.get('lay') is None else money(d['lay'], 'Tiền lấy ra')
     if lay is not None and lay > dem:
         raise E('Trong két chỉ có %s, không lấy ra nhiều hơn được' % '{:,}'.format(dem))
+    u = shift_sum(c, s)
     c.execute('update shifts set closed=?, counted=?, lay=?, note=?, summary=? where id=?',
-              (now(), dem, lay, text(d, 'note'),
-               json.dumps(shift_sum(c, s), ensure_ascii=False), s['id']))
+              (now(), dem, lay, text(d, 'note'), json.dumps(u, ensure_ascii=False), s['id']))
+    lech, so = dem - u['expected'], '{:,}'.format
+    them_bao(c, 'ca', 'Chốt ca · %s · %s đ' % (s['dang'] or s['who'], so(u['total'])),
+             '%s đến %s, %d hóa đơn\nChuyển khoản %s, tiền mặt %s%s\nChi ra %s\nĐếm được %s, %s%s%s' % (
+                 s['opened'][11:16], now()[11:16], u['n'], so(u['bank']), so(u['cash']), ', ghi nợ ' + so(u['no']) if u['no'] else '', so(u['chi']), so(dem),
+                 'khớp' if not lech else ('thừa ' if lech > 0 else 'THIẾU ') + so(abs(lech)),
+                 '' if lay is None else '\nLấy ra %s, còn lại trong két %s' % (so(lay), so(dem - lay)),
+                 '\nGhi chú: ' + text(d, 'note') if text(d, 'note') else ''), 4 if lech else 3)
+    CO_SL.set()
     return a_shift_last(c, d)
 
 
@@ -1088,6 +1324,7 @@ def a_nhom_doi(c, d):
     if not b:
         raise E('Hãy nhập tên nhóm')
     c.execute('update items set grp=? where grp=?', (b, a))
+    c.execute("update settings set value=? where key='tang_grp' and value=?", (b, a))
     n = nhom(c)
     luu_nhom(c, {k: [b if x == a else x for x in v] for k, v in n.items()})
     for o in rows(c, 'select id, grps from opts'):
@@ -1350,7 +1587,7 @@ PHIEN, SAI = {}, [0, 0]  # phiên đã mở khóa {mã: hết hạn}; [số lầ
 KHOA = {'void', 'report', 'shifts', 'item_save', 'item_photo', 'items_set', 'item_delete', 'items_delete', 'item_restore',
         'items_import', 'menu_import', 'opt_save', 'opt_delete', 'muc_save', 'nhom_save', 'nhom_doi', 'table_save', 'tables_add',
         'table_delete', 'settings', 'backup', 'autostart', 'pin_set', 'update', 'kh_tra_huy', 'kh_xoa',
-        'kh_dc', 'kh_dc_huy'}
+        'kh_dc', 'kh_dc_huy', 'sl_o', 'sl_dat'}
 
 
 class Khoa(E):
@@ -1521,7 +1758,7 @@ def gui_bao(k, tieu_de, noi_dung, muc=4):
 
 def bao_thu(d):
     try:
-        gui_bao(kenh(d.get('kenh')), 'Báo thử từ máy bán hàng', 'Điện thoại đã nhận được. Máy bán hàng sẽ báo về đây khi khách vào, khách thanh toán và khi hủy món (tùy mục bạn bật).')
+        gui_bao(kenh(d.get('kenh')), 'Báo thử từ máy bán hàng', 'Điện thoại đã nhận được. Máy bán hàng sẽ báo về đây khi khách vào, khách thanh toán, hủy món, chốt ca (tùy mục bạn bật).')
     except (OSError, ValueError):
         raise E('Chưa gửi được. Kiểm tra máy này có Internet không rồi thử lại.')
 
@@ -1793,7 +2030,7 @@ def nv_vao(d):
                 if d.get('mo_ca'):
                     if s:
                         raise E('Đang có ca mở')
-                    c.execute('insert into shifts(who,opened,day,start,dang) values(?,?,?,?,?)', (ten, now(), today(), dau, ten))
+                    mo_ca(c, ten, dau)
                 elif s:
                     c.execute('update shifts set dang=? where id=?', (ten, s['id']))
                 else:
@@ -1848,13 +2085,19 @@ def a_settings(c, d):
         d['qr_stk'] = re.sub(r'[\s.-]', '', text(d, 'qr_stk'))
     if d.get('qr_bat') == '1' and not (re.match(r'^\d{6}$', text(d, 'qr_bin')) and re.match(r'^[A-Za-z0-9]{4,19}$', d.get('qr_stk') or '')):
         raise E('Mã QR chuyển khoản: hãy chọn ngân hàng và nhập đúng số tài khoản')
-    if any(d.get(k) == '1' for k in ('bao_huy', 'bao_vao', 'bao_tt')) or d.get('bao_kenh'):
+    if any(d.get(k) == '1' for k in ('bao_huy', 'bao_vao', 'bao_tt', 'bao_ca')) or d.get('bao_kenh'):
         d['bao_kenh'] = kenh(d.get('bao_kenh'))
     if 'le_bep' in d and not 0 <= money(d['le_bep'], 'Khoảng trống đầu phiếu') <= 50:
         raise E('Khoảng trống đầu phiếu chế biến từ 0 đến 50 mm')
     for k in ('tem_w', 'tem_h'):
         if k in d and not 15 <= money(d[k], 'Cỡ tem') <= 110:
             raise E('Cỡ tem phải từ 15 đến 110 mm')
+    if d.get('tang_bat') == '1':
+        q = one(c, 'select * from items where id=? and active=1', (text(d, 'tang_mon'),))
+        if not re.match(r'^[1-7](,[1-7])*$', text(d, 'tang_thu')) or not text(d, 'tang_grp') or not q:
+            raise E('Tự tặng món: hãy chọn ngày, nhóm món mua và món tặng')
+        if not gia_0(q):
+            raise E('Món tặng phải là món giá 0 trong thực đơn')
     for k in DEFAULTS:
         if k in d:
             c.execute('update settings set value=? where key=?', (text(d, k), k))
@@ -2006,8 +2249,8 @@ XA, XA_SRV, XA_LOI, DOI = {}, [None], [''], [0]  # phiên điện thoại {mã: 
 BOOT = secrets.token_hex(4)  # mỗi lần mở phần mềm một mã, để trang biết số DOI đếm lại từ đầu
 XA_HAN = 12 * 3600  # 12 giờ không dùng thì phải đăng nhập lại
 NV_DUOC = {'state', 'line_add', 'line_edit', 'line_set', 'line_note', 'send', 'move', 'split', 'ship', 'in_gui', 'xa_ra', 'nv_ds', 'doi'}  # nhân viên: chỉ order
-XA_CAM = {'autostart', 'print', 'tem', 'in_lay', 'unlock', 'lock'}  # máy quầy mới làm được
-CHI_DOC = {'state', 'kh_xem', 'bills', 'bill', 'report', 'shifts', 'shift_last', 'printers', 'menu_export', 'items_removed', 'doi'}
+XA_CAM = {'autostart', 'sl_o', 'sl_dat', 'print', 'tem', 'in_lay', 'unlock', 'lock'}  # máy quầy mới làm được
+CHI_DOC = {'state', 'kh_xem', 'bills', 'bill', 'report', 'shifts', 'shift_last', 'printers', 'menu_export', 'items_removed', 'doi', 'sl_o'}
 
 
 IP_NHO = [0, []]
@@ -2227,13 +2470,16 @@ class Handler(BaseHTTPRequestHandler):
                         if can_pin(c, req['action'], d):
                             raise Khoa('Cần mã PIN chủ quán')
                         d['_khoa'] = True
+                    TANG.clear()
                     with c:
                         res = fn(c, d)
+                    if req['action'] == 'sl_dat':  # đã lưu xong mới chép
+                        CO_SL.set()
                     if req['action'] not in CHI_DOC:
                         DOI[0] += 1
                     if req['action'] in ('unlock', 'pin_set'):
                         mo = True
-                    out = {'ok': True, 'res': res, 'state': dict(state(c), pin=bool(co_pin(c)), mo=mo and req['action'] != 'lock', doi=DOI[0], boot=BOOT,
+                    out = {'ok': True, 'res': res, 'tang': dict(TANG), 'state': dict(state(c), pin=bool(co_pin(c)), mo=mo and req['action'] != 'lock', doi=DOI[0], boot=BOOT,
                                                                 xa={'vai': p['vai'], 'ten': p['ten']} if p else None,
                                                                 xa_dc=['http://%s:%d' % (i, XA_PORT) for i in lan_ips()] if XA_SRV[0] and not p else [], xa_loi=XA_LOI[0])}
                 finally:
@@ -2302,6 +2548,8 @@ def main():
     except Exception as e:  # noqa
         print('Không sao lưu tự động được:', e)
     threading.Thread(target=bao_nen, daemon=True).start()
+    CO_SL.set()
+    threading.Thread(target=sl_nen, daemon=True).start()
     xa_mo()
     print('An Coffee · Bán hàng đang chạy tại', url)
     print('Dữ liệu:', DB)
