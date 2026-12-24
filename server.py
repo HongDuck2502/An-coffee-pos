@@ -6,7 +6,9 @@ Tiền luôn là số nguyên (đồng).
 """
 import base64
 import datetime
+import gzip
 import hashlib
+import http.client
 import ipaddress
 import json
 import os
@@ -34,7 +36,7 @@ HOST = '127.0.0.1'  # chỉ chính máy này mở được
 XA_PORT = int(os.environ.get('POS_XA_PORT') or 8099)  # cổng cho điện thoại, máy khác trong mạng quán (bật trong Cài đặt, phải đăng nhập)
 PORT = int(os.environ.get('POS_PORT') or 8090)
 LOCK = threading.Lock()
-VERSION = '1.6.1'
+VERSION = '1.7.0'
 KHO = 'HongDuck2502/An-coffee-pos'  # kho GitHub chứa bản cập nhật, dạng 'tài-khoản/tên-kho'. Trống thì ẩn phần cập nhật
 NGUON = os.environ.get('POS_NGUON') or (KHO and 'https://raw.githubusercontent.com/%s/main/' % KHO)
 TEP = ('server.py', 'index.html', 'HUONG_DAN.md', 'chung-chi.pem')  # chỉ những tệp này được thay khi cập nhật
@@ -333,13 +335,68 @@ def sao_ngoai():
     return not loi
 
 
+def sao_laptop():
+    """Gửi bản sao dữ liệu và ảnh món còn thiếu sang app quản lý quán trên laptop. Trả về True nếu xong."""
+    with LOCK:
+        c = connect()
+        with c:
+            bat, may = setting(c, 'ql_url'), sl_doc(c, 'lap_khoa')
+            if bat and not may:  # khóa riêng của máy này: laptop cất vào thư mục riêng, máy lạ không ghi đè được
+                may = secrets.token_hex(16)
+                c.execute("insert into settings values('lap_khoa',?)", (may,))
+        c.close()
+    if not bat:
+        return False
+    tam, loi = None, ''
+    try:
+        ds = [f for f in os.listdir(ANH) if not f.endswith('.tam')] if os.path.isdir(ANH) else []
+        thieu = ql_goi('/api/pos/sao-luu', {'may': may, 'ds_anh': ds}).get('thieu') or []  # hỏi trước, laptop tắt thì khỏi chép
+        with LOCK:
+            tam = do_backup('ngoai')
+        with open(tam, 'rb') as f:
+            ql_goi('/api/pos/sao-luu', {'may': may, 'db': base64.b64encode(gzip.compress(f.read())).decode()}, cho=90)
+        for i in range(0, len(thieu), 10):
+            L = []
+            for t in thieu[i:i + 10]:
+                if t in ds:
+                    with open(os.path.join(ANH, t), 'rb') as f:
+                        L.append({'ten': t, 'b64': base64.b64encode(f.read()).decode()})
+            ql_goi('/api/pos/sao-luu', {'may': may, 'anh': L}, cho=60)
+    except (OSError, sqlite3.Error, E) as e:
+        loi = str(e)
+    finally:
+        if tam:
+            try:
+                os.remove(tam)
+            except OSError:
+                pass
+    with LOCK:
+        c = connect()
+        with c:
+            if loi:
+                c.execute("insert or ignore into settings values('lap_tu',?)", (now(),))  # hỏng liên tục từ lúc nào
+            else:
+                c.execute("delete from settings where key='lap_tu'")
+                c.execute("insert or replace into settings values('lap_luc',?)", (now(),))
+        c.close()
+        DOI[0] += 1
+    return not loi
+
+
+def lap_tt(c):
+    """Tình trạng sao lưu sang laptop: lần xong gần nhất; tre = hơn 3 ngày liền chưa gửi được."""
+    tu = sl_doc(c, 'lap_tu')
+    return {'bat': bool(setting(c, 'ql_url')), 'luc': sl_doc(c, 'lap_luc'),
+            'tre': bool(tu) and tu < (datetime.datetime.now() - datetime.timedelta(days=3)).strftime('%Y-%m-%d %H:%M:%S')}
+
+
 def sl_nen():
-    """Chép khi mở phần mềm, sang ngày mới và sau mỗi lần chốt ca. Không được thì 10 phút thử lại."""
-    xong = ''
+    """Chép ra USB và sang laptop khi mở phần mềm, sang ngày mới và sau mỗi lần chốt ca. Không được thì 10 phút thử lại."""
+    xong, lap = '', ''
     while True:
         if CO_SL.wait(600):
             CO_SL.clear()
-            xong = ''
+            xong = lap = ''
         if xong != today():
             try:
                 if sao_ngoai():
@@ -347,6 +404,12 @@ def sl_nen():
             except Exception as e:  # noqa
                 SL['loi'] = str(e)
                 print('Không sao lưu ra ổ khác được:', e, flush=True)
+        if lap != today():
+            try:
+                if sao_laptop():
+                    lap = today()
+            except Exception as e:  # noqa
+                print('Không sao lưu sang laptop được:', e, flush=True)
 
 
 def a_sl_o(c, d):
@@ -443,13 +506,11 @@ def state(c):
                    ((datetime.datetime.now() - datetime.timedelta(hours=12)).strftime('%Y-%m-%d %H:%M:%S'),))
     for x in kitchen:
         x['tops'] = json.loads(x['tops'])
-    cho = one(c, "select id, who, closed from shifts where closed>=? and ql='' order by id desc limit 1",
-              ((datetime.datetime.now() - datetime.timedelta(days=2)).strftime('%Y-%m-%d %H:%M:%S'),)) if setting(c, 'ql_url') else None
     return {'settings': {r['key']: r['value'] for r in rows(c, 'select * from settings') if r['key'] in DEFAULTS},
-            'opts': cac_opt(c), 'nhom': nhom(c), 'cho_gui': cho, 'may_tem': may_tem(c),
+            'opts': cac_opt(c), 'nhom': nhom(c), 'may_tem': may_tem(c),
             'tables': rows(c, 'select * from tables where active=1 order by id'), 'khach': ds_khach(c),
             'items': items, 'shift': s, 'kitchen': kitchen, 'now': now(),
-            'de_lai': None if s else de_lai(c), 'tang': tang_nay(c), 'sl': dict(SL, dir=sl_doc(c, 'sl_dir'), luc=sl_doc(c, 'sl_luc')),
+            'de_lai': None if s else de_lai(c), 'tang': tang_nay(c), 'sl': dict(SL, dir=sl_doc(c, 'sl_dir'), luc=sl_doc(c, 'sl_luc'), lap=lap_tt(c)),
             'version': VERSION, 'update': bool(NGUON), 'autostart': tu_mo(),
             'orders': [full(c, o) for o in rows(c, "select * from orders where status='open' order by id")]}
 
@@ -1056,6 +1117,7 @@ def a_shift_close(c, d):
                  '' if lay is None else '\nLấy ra %s, còn lại trong két %s' % (so(lay), so(dem - lay)),
                  '\nGhi chú: ' + text(d, 'note') if text(d, 'note') else ''), 4 if lech else 3)
     CO_SL.set()
+    CO_BAO.set()
     return a_shift_last(c, d)
 
 
@@ -1064,10 +1126,6 @@ def a_shift_last(c, d):
     if s:
         s['sum'] = json.loads(s.pop('summary'))
     return s
-
-
-def a_ql_bo(c, d):
-    c.execute("update shifts set ql='bỏ qua' where id=? and ql=''", (d.get('id'),))
 
 
 def a_shifts(c, d):
@@ -1848,6 +1906,34 @@ def bao_huy():
         c.close()
 
 
+def bao_ca():
+    """Gửi ca đã chốt sang app quản lý quán: thừa thiếu két và tiền chi từ két để tính lãi. Laptop tắt thì gửi bù trong 7 ngày."""
+    with LOCK:
+        c = connect()
+        L = rows(c, "select * from shifts where ql='' and closed>=? order by id limit 30",
+                 ((datetime.datetime.now() - datetime.timedelta(days=7)).strftime('%Y-%m-%d %H:%M:%S'),)) if setting(c, 'ql_url') else []
+        c.close()
+    if not L:
+        return
+    ds = []
+    for s in L:
+        u = json.loads(s['summary'])
+        no, tra_c, tra_b = u.get('no', 0), u.get('tra_cash', 0), u.get('tra_bank', 0)  # ca chốt bằng bản cũ thì không có các số này
+        ghi = lambda k: '; '.join('%s %s' % (m['note'], '{:,}'.format(m['amount'])) for m in u['moves'] if m['kind'] == k)
+        ds.append({'id': s['id'], 'day': s['day'], 'closed': s['closed'], 'who': s['dang'] or s['who'], 'dau': u['start'] + u['thu'],
+                   'doanh_thu': u['total'] - no + tra_c + tra_b, 'ck': u['bank'] + u['card'] + tra_b, 'chi': u['chi'], 'chi_note': ghi('chi'),
+                   'dem': s['counted'], 'de_lai': 0 if s['lay'] is None else s['counted'] - s['lay'],
+                   'note': '. '.join(x for x in ('Thu khác: ' + ghi('thu') if u['thu'] else '',
+                                                 'Tiền thu đã trừ khách ghi nợ %s, cộng khách trả nợ %s' % ('{:,}'.format(no), '{:,}'.format(tra_c + tra_b))
+                                                 if no or tra_c or tra_b else '', s['note']) if x)})
+    nhan = ql_goi('/api/pos/ca', {'ds': ds}, cho=8).get('nhan') or []
+    with LOCK:
+        c = connect()
+        with c:
+            c.executemany("update shifts set ql=? where id=? and ql=''", [(now() + ' tự động', i) for i in nhan])
+        c.close()
+
+
 def bao_menu():
     """Gửi thực đơn sang app quản lý quán (để soạn công thức trừ kho), nhận lại món mới chủ quán tạo ở đó và thêm vào thực đơn.
     Món trùng tên với món đang bán thì bỏ qua. Ảnh món thêm ở máy bán hàng."""
@@ -1872,7 +1958,9 @@ def bao_menu():
                     except (E, AttributeError, TypeError):
                         continue
                     if v[0].casefold() not in have:
-                        c.execute('insert into items(name,grp,khu,sizes,topping) values(?,?,?,?,?)', v)
+                        i = c.execute('insert into items(name,grp,khu,sizes,topping) values(?,?,?,?,?)', v).lastrowid
+                        if not v[4]:  # hỏi cấp độ cay, sốt... như các món cùng nhóm
+                            gan_opt(c, i, v[1], opt_cua_nhom(c, i, v[1]))
                         have.add(v[0].casefold())
                         them.append(v[0])
             c.close()
@@ -1910,6 +1998,12 @@ def bao_nen():
             pass
         except Exception as e:  # noqa
             print('Chưa gửi được món hủy sang app quản lý, sẽ gửi lại:', e, flush=True)
+        try:
+            bao_ca()
+        except MatNoi:
+            pass
+        except Exception as e:  # noqa
+            print('Chưa gửi được ca đã chốt sang app quản lý, sẽ gửi lại:', e, flush=True)
         if time.time() - lan_menu[0] >= 180:  # thực đơn ít đổi: 3 phút gửi một lần
             lan_menu[0] = time.time()
             try:
@@ -1950,7 +2044,7 @@ def ql_goi(duong, d=None, url='', cho=8):
     try:
         with urllib.request.build_opener(urllib.request.ProxyHandler({})).open(rq, timeout=cho) as f:
             r = json.loads(f.read().decode('utf-8'))
-    except (OSError, ValueError):
+    except (OSError, ValueError, http.client.HTTPException):
         raise MatNoi('Không nối được app quản lý quán. Kiểm tra laptop đã bật và cùng mạng Wi-Fi quán.')
     if r.get('error') or r.get('ok') is False:
         raise E('App quản lý quán báo: %s' % (r.get('error') or 'không nhận'))
@@ -2057,38 +2151,6 @@ def nv_vao(d):
                     raise E('Chưa mở ca')
         finally:
             c.close()
-    return ten
-
-
-def ql_gui(d):
-    """Gửi ca đã chốt thành một báo cáo Két tiền, như nhân viên tự điền trên điện thoại."""
-    with LOCK:
-        c = connect()
-        s = one(c, 'select * from shifts where id=? and closed is not null', (d.get('id'),))
-        c.close()
-    if not s or s['ql']:
-        raise E('Ca này đã gửi rồi' if s else 'Không tìm thấy ca')
-    u = json.loads(s['summary'])
-    tok = ql_goi('/api/staff/login', {'id': d.get('nv'), 'pin': text(d, 'pin')})
-    ten, tok = tok['name'], tok['tok']
-    # Lần trước đã tới nơi nhưng mất mạng giữa chừng thì không gửi trùng
-    if not any(x['staff_name'] == ten and x['created'] >= s['closed'] for x in ql_goi('/api/staff/ket', {'tok': tok})['today']):
-        chi = '; '.join(m['note'] for m in u['moves'] if m['kind'] == 'chi')
-        ghi = [s['note'], 'Từ máy bán hàng, ca %s %s' % (s['who'], s['opened'][8:10] + '/' + s['opened'][5:7] + ' ' + s['opened'][11:16])]
-        if u['thu']:
-            ghi.insert(0, 'Tiền đầu ca gồm %s thu thêm: %s' % ('{:,}'.format(u['thu']), '; '.join(m['note'] for m in u['moves'] if m['kind'] == 'thu')))
-        no, tra_c, tra_b = u.get('no', 0), u.get('tra_cash', 0), u.get('tra_bank', 0)  # ca chốt trước khi có phần ghi nợ thì không có các số này
-        if no or tra_c or tra_b:
-            ghi.insert(0, 'Doanh thu đã trừ ghi nợ %s, cộng thu nợ %s' % ('{:,}'.format(no), '{:,}'.format(tra_c + tra_b)))
-        ql_goi('/api/staff/ket/submit', {
-            'tok': tok, 'dau': u['start'] + u['thu'], 'doanh_thu': u['total'] - no + tra_c + tra_b, 'ck': u['bank'] + u['card'] + tra_b, 'chi': u['chi'],
-            'chi_note': chi[:120], 'dem': s['counted'], 'de_lai': money(d.get('de_lai'), 'Tiền để lại két') if s['lay'] is None else s['counted'] - s['lay'], 'giao': text(d, 'giao')[:40],
-            'note': '. '.join(x for x in ghi if x)[:300], 'photos': [d.get('anh')]})
-    with LOCK:
-        c = connect()
-        with c:
-            c.execute('update shifts set ql=? where id=?', (now() + ' ' + ten, s['id']))
-        c.close()
     return ten
 
 
@@ -2455,7 +2517,7 @@ class Handler(BaseHTTPRequestHandler):
                 return self.reply(200, '{"ok": true}', 'application/json; charset=utf-8')
             if req.get('action') == 'update_check':
                 return self.reply(200, json.dumps({'ok': True, 'res': ban_moi()}), 'application/json; charset=utf-8')
-            NGOAI = {'tem': in_tem, 'ql_ten': ql_ten, 'ql_gui': ql_gui, 'bao_thu': bao_thu, 'nv_ds': nv_ds, 'nv_vao': nv_vao}  # chạy ngoài LOCK vì có thể chậm
+            NGOAI = {'tem': in_tem, 'ql_ten': ql_ten, 'bao_thu': bao_thu, 'nv_ds': nv_ds, 'nv_vao': nv_vao}  # chạy ngoài LOCK vì có thể chậm
             if req.get('action') in NGOAI:
                 return self.reply(200, json.dumps({'ok': True, 'res': NGOAI[req['action']](req.get('data') or {})}), 'application/json; charset=utf-8')
             if req.get('action') == 'update':

@@ -1,10 +1,10 @@
 {
- "version": "1.6.1",
- "note": "Thêm món mới tự hỏi cấp độ cay, sốt và tự chọn nơi làm theo các món cùng nhóm; chỉnh được ngay trong màn hình thêm món",
+ "version": "1.7.0",
+ "note": "Tự sao lưu dữ liệu sang laptop. Chốt ca tự gửi sang app quản lý quán. Máy quầy gọn hơn: Báo cáo, Phòng bàn, Cài đặt nằm sau nút Quản lý",
  "files": {
-  "server.py": "bc8bcfb5128dd6239e308158e2eb36ed37ae0abd1c30ce51a65dbdd73f725492",
-  "index.html": "d89c8482f4f61e02df09aa7d96eb944caf9017910b064759dd3c1c22f2a977f7",
-  "HUONG_DAN.md": "c9ba17cd2dda8266f1e5e1a266b1ccef2fde8c2da622cf80e844e6617171bf7f",
+  "server.py": "2d65aad14a964041d85a716e6a9c972abcbfe5ef1484cfbcd4144b88702e0e3a",
+  "index.html": "1f2811d0f6a8fc52348b738846bfac35bb424bd3378a34b976200873aff8ba89",
+  "HUONG_DAN.md": "4dc1dea82cd3738c0f92770da98c0b46916f23c177c67837ae34389009aff06c",
   "chung-chi.pem": "09779d43b12d2d09cc5ccb8469580a2408693926d81ddab456bf9b9849930688"
  }
 }

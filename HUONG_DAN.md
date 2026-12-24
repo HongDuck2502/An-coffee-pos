@@ -147,7 +147,7 @@ Chưa nối app quản lý thì mở ca như trước, gõ tên người thu ng�
 
 **Ca & két** → *Chốt ca*: đếm tiền trong két, nhập số tờ từng loại 500.000, 200.000… đến 1.000, tiền xu hoặc số lẻ ghi vào ô *Tiền lẻ*. Phần mềm tự cộng tổng. Ô *Tiền lấy ra khỏi két* tự điền phần vượt quá tiền đầu ca, sửa được nếu lấy số khác; ngay dưới là số *Còn lại trong két* để bàn giao ca sau. Hai số này in trên phiếu chốt ca và hiện ở bảng *Các ca đã chốt*. Phiếu chốt ca có đủ số để điền phần Két tiền bên phần mềm quản lý quán. Hóa đơn chỉ hủy được khi ca của nó chưa chốt.
 
-Đã nối app quản lý quán thì sau khi chốt ca sẽ hiện bảng *Gửi báo cáo két*: chọn tên, nhập mã PIN chấm công rồi bấm *Gửi*. Tiền để lại két lấy từ lúc chốt ca, không phải nhập lại. Laptop đang tắt thì gửi sau ở trang **Ca & két**, trong vòng 2 ngày.
+Đã nối app quản lý quán thì ca vừa chốt **tự gửi** sang đó, không phải bấm gì: thừa thiếu két hiện ở Tổng quan và Rà soát tuần, tiền chi từ két vào *Tài chính → Chi phí khác* để chủ quán phân loại. Laptop đang tắt thì gửi bù khi bật lại, trong vòng 7 ngày.
 
 **Cách nối:** *Cài đặt → Nối app quản lý quán*, nhập địa chỉ hiện ở cửa sổ app quản lý trên laptop, ví dụ `192.168.1.20:8080`, bấm *Kiểm tra* rồi *Lưu cài đặt*. Nên đặt IP cố định cho laptop.
 
@@ -155,7 +155,7 @@ Chưa nối app quản lý thì mở ca như trước, gõ tên người thu ng�
 
 ## Mã PIN chủ quán
 
-Đặt ở **Cài đặt**. Có mã PIN thì các việc này mới làm được: hủy hóa đơn, xem báo cáo và hóa đơn ca cũ, sửa thực đơn, bàn, cài đặt, giảm giá, hủy món đã báo chế biến (khi chưa nối app quản lý quán). Bán hàng, thu tiền, chốt ca và báo hết món không cần mã.
+Đặt ở **Cài đặt**. Có mã PIN thì thanh trên chỉ hiện các mục nhân viên cần; bấm **Quản lý** rồi nhập PIN để hiện thêm *Báo cáo*, *Phòng bàn*, *Cài đặt* và sửa *Thực đơn* (lúc khóa trang này tên là *Báo hết món*). Các việc này cần PIN mới làm được: hủy hóa đơn, xem báo cáo và hóa đơn ca cũ, sửa thực đơn, bàn, cài đặt, giảm giá, hủy món đã báo chế biến (khi chưa nối app quản lý quán). Bán hàng, thu tiền, chốt ca và báo hết món không cần mã.
 
 Ở màn bán hàng, mỗi lần nhập mã chỉ làm được một việc. Ở các trang khác, phần mềm khóa lại khi bấm *Khóa lại*, khi về trang Bán hàng, hoặc sau 10 phút không dùng.
 
@@ -179,7 +179,11 @@ Hóa đơn và phiếu chế biến dùng máy in nhiệt chuẩn ESC/POS, khôn
 
 Nằm trong `du-lieu/pos.db`. Mỗi ngày phần mềm tự sao lưu một bản vào `du-lieu/sao-luu/`, giữ 30 bản. 
 
+**Sao lưu sang laptop:** khi đã nối app quản lý quán, máy quầy tự gửi dữ liệu và ảnh món sang laptop mỗi ngày và sau mỗi lần chốt ca, laptop giữ 30 ngày gần nhất. Laptop tắt thì 10 phút thử lại một lần. Xem lần gửi gần nhất ở *Cài đặt → Sao lưu sang laptop*; quá 3 ngày không gửi được thì trang *Ca & két* hiện chữ đỏ.
+
 **Sao lưu ra USB (nên bật):** cắm một USB để luôn ở máy quầy, vào *Cài đặt → Sao lưu ra USB → Chọn USB*, chạm vào USB rồi bấm *Dùng nơi này*. Phần mềm tự chép dữ liệu và ảnh món mỗi ngày và sau mỗi lần chốt ca, giữ 30 ngày gần nhất. USB bị rút hoặc hỏng thì trang *Ca & két* hiện chữ đỏ, điện thoại cũng nhận tin (nếu đã bật mục chốt ca). USB có toàn bộ hóa đơn và công nợ nên đừng cho mượn.
+
+**Lấy lại dữ liệu từ laptop:** trong app quản lý quán, *Cài đặt → Truy cập & sao lưu* có ghi thư mục chứa bản sao. Chép tệp `pos_nămthángngày.db` mới nhất và thư mục `anh` trong đó vào USB, rồi làm như với USB dưới đây.
 
 **Lấy lại dữ liệu từ USB:** tắt phần mềm, chép tệp `pos_nămthángngày.db` mới nhất trong USB vào thư mục `du-lieu`, đổi tên thành `pos.db`; chép thư mục `anh` trong USB vào `du-lieu`.
 
