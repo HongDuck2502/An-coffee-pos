@@ -1012,7 +1012,7 @@ function suaMon(x, xong) {
   const s = x ? x.sizes : [{n: '', p: ''}], grp = x ? x.grp : tg || cacNhom()[0] || 'Khác', mau = x || S.items.find(i => i.grp === grp);
   const luu = async d => {
     const sizes = $$('[data-sz]', d).map(r => ({n: $('.sn', r).value, p: $('.sp2', r).value})).filter(v => v.p.trim() !== '').map(v => ({n: v.n, p: so(v.p)}));
-    const r = await api('item_save', {id: x?.id, name: $('#n', d).value, grp: $('#g', d).value, khu: $('#k', d).value, sizes, topping: $('#tp', d).checked});
+    const r = await api('item_save', {id: x?.id, name: $('#n', d).value, grp: $('#g', d).value, khu: $('#k', d).value, sizes, topping: $('#tp', d).checked, opts: $$('[data-op]:checked:not(:disabled)', d).map(e => +e.value)});
     if (moi !== null) await luuAnh(r.id, moi); toast('Đã lưu ' + $('#n', d).value); xong();
   };
   const bt = [{t: 'Lưu', go: luu}];
@@ -1021,14 +1021,22 @@ function suaMon(x, xong) {
   const dg = v => `<div data-sz class="dsz"><input class="sn" placeholder="Cỡ, ví dụ: M, L (một giá thì bỏ trống)" value="${esc(v.n)}"><input class="sp2 tien r" inputmode="numeric" placeholder="Giá" value="${esc(v.p)}"><button type="button" data-bo title="Bỏ cỡ này" aria-label="Bỏ cỡ này">×</button></div>`;
   modal(x ? 'Sửa món' : 'Thêm món', `<div class="sm2"><div><button type="button" class="anh to" id="an" title="Chọn ảnh"></button><button type="button" id="ag" style="width:100%;margin-top:8px">Gỡ ảnh</button><p class="sm mute">Bấm để chọn ảnh, kéo ảnh vào đây, hoặc chép ảnh rồi Ctrl+V.</p></div><div>
     <label class="f"><span>Tên món</span><input id="n" autofocus autocomplete="off" value="${esc(x?.name)}"></label><label class="f"><span>Nhóm</span>${nhomSel('id="g"', grp)}</label><label class="f"><span>Báo chế biến về</span>${khuSel('id="k"', mau ? mau.khu : 'pc')}</label>
-    <span class="sm mute">Giá bán</span><div id="sz">${s.map(dg).join('')}</div><button type="button" id="as">+ Thêm cỡ</button><p style="margin-bottom:0"><label><input type="checkbox" id="tp" ${mau?.topping ? 'checked' : ''}> Đây là topping (chọn kèm món khác)</label></p></div></div>`, bt, d => {
+    <span class="sm mute">Giá bán</span><div id="sz">${s.map(dg).join('')}</div><button type="button" id="as">+ Thêm cỡ</button><p style="margin-bottom:0"><label><input type="checkbox" id="tp" ${mau?.topping ? 'checked' : ''}> Đây là topping (chọn kèm món khác)</label></p><div id="ho" style="margin-top:12px"></div></div></div>`, bt, d => {
     d.style.width = 'min(680px,94vw)';
     const veA = () => { const u = moi === null ? x?.photo && '/anh/' + x.photo : moi; $('#an', d).innerHTML = u ? `<img src="${u}" alt="">` : '<span class="ka">+ Ảnh</span>'; $('#ag', d).hidden = !u; };
     const nhan = p => nenAnh(p).then(u => { moi = u; veA(); }).catch(() => {}), tep = t => [...(t?.files || [])].find(p => p.type.startsWith('image/')); veA();
     $('#an', d).onclick = () => chonTep(nhan); $('#ag', d).onclick = () => { moi = ''; veA(); };
     d.addEventListener('paste', e => { const p = tep(e.clipboardData); if (p) { e.preventDefault(); nhan(p); } });
     d.addEventListener('dragover', e => e.preventDefault()); d.addEventListener('drop', e => { e.preventDefault(); const p = tep(e.dataTransfer); p ? nhan(p) : toast('Hãy lưu ảnh về máy rồi kéo tệp ảnh vào', 1); });
-    let gc = grp; $('#g', d).onchange = e => nhomMoi(e.target, gc, () => { gc = e.target.value; });
+    // Món này hỏi gì khi gọi. Món mới thì tự chọn sẵn theo quá nửa các món cùng nhóm, tới khi người dùng tự sửa
+    let tay = null;
+    const veHoi = () => { const g = $('#g', d).value, anhEm = S.items.filter(i => i.grp === g && !i.topping && i.id !== x?.id), co = o => tay ? tay.includes(o.id) : x ? o.items.includes(x.id) : anhEm.length && 2 * anhEm.filter(i => o.items.includes(i.id)).length > anhEm.length;
+      $('#ho', d).hidden = $('#tp', d).checked || !S.opts.length;
+      $('#ho', d).innerHTML = `<span class="sm mute">Khi gọi món này thì hỏi</span><div class="chips" style="max-height:none;margin:6px 0 0">${S.opts.map(o => { const nh = o.grps.includes(g); return `<label style="padding:4px 10px;min-height:44px"><input type="checkbox" data-op value="${o.id}" ${nh || co(o) ? 'checked' : ''} ${nh ? 'disabled' : ''}> ${esc(o.name)}${nh ? ' <span class="sm mute">(cả nhóm)</span>' : ''}</label>`; }).join('')}</div>`;
+      $$('[data-op]', d).forEach(e => e.onchange = () => { tay = $$('[data-op]:checked:not(:disabled)', d).map(e => +e.value); }); };
+    veHoi(); $('#tp', d).addEventListener('change', veHoi);
+    let gc = grp; $('#g', d).onchange = e => { nhomMoi(e.target, gc, () => { gc = e.target.value; veHoi(); }); veHoi(); const em = S.items.find(i => i.grp === gc); if (!x && !kTay && em) $('#k', d).value = em.khu; };
+    let kTay = false; $('#k', d).addEventListener('change', () => { kTay = true; }); // món mới: nơi làm theo nhóm, tới khi tự chọn
     $('#sz', d).onclick = e => { if ('bo' in e.target.dataset) { const L = $$('[data-sz]', d); L.length > 1 ? e.target.parentNode.remove() : toast('Món cần ít nhất một giá', 1); } };
     $('#as', d).onclick = () => { $('#sz', d).insertAdjacentHTML('beforeend', dg({n: '', p: ''})); const l = $('#sz', d).lastElementChild; tien($('.tien', l)); $('.sn', l).focus(); };
   });

@@ -34,7 +34,7 @@ HOST = '127.0.0.1'  # chỉ chính máy này mở được
 XA_PORT = int(os.environ.get('POS_XA_PORT') or 8099)  # cổng cho điện thoại, máy khác trong mạng quán (bật trong Cài đặt, phải đăng nhập)
 PORT = int(os.environ.get('POS_PORT') or 8090)
 LOCK = threading.Lock()
-VERSION = '1.6.0'
+VERSION = '1.6.1'
 KHO = 'HongDuck2502/An-coffee-pos'  # kho GitHub chứa bản cập nhật, dạng 'tài-khoản/tên-kho'. Trống thì ẩn phần cập nhật
 NGUON = os.environ.get('POS_NGUON') or (KHO and 'https://raw.githubusercontent.com/%s/main/' % KHO)
 TEP = ('server.py', 'index.html', 'HUONG_DAN.md', 'chung-chi.pem')  # chỉ những tệp này được thay khi cập nhật
@@ -1225,12 +1225,30 @@ def clean_item(d):
             1 if d.get('topping') else 0)
 
 
+def gan_opt(c, iid, grp, chon):
+    """Gắn món vào đúng các bộ tùy chọn đã chọn. Bộ áp dụng cho cả nhóm thì giữ nguyên."""
+    for o in cac_opt(c):
+        if grp not in o['grps'] and (iid in o['items']) != (o['id'] in chon):
+            L = [i for i in o['items'] if i != iid] + ([iid] if o['id'] in chon else [])
+            c.execute('update opts set items=? where id=?', (json.dumps(L), o['id']))
+
+
+def opt_cua_nhom(c, iid, grp):
+    """Bộ tùy chọn mà quá nửa các món khác trong nhóm đang dùng: món mới trong nhóm cũng cần hỏi."""
+    L = [i['id'] for i in rows(c, 'select id from items where active=1 and topping=0 and grp=? and id<>?', (grp, iid))]
+    return [o['id'] for o in cac_opt(c) if L and 2 * sum(i in o['items'] for i in L) > len(L)]
+
+
 def a_item_save(c, d):
-    v = clean_item(d)
-    if d.get('id'):
-        c.execute('update items set name=?,grp=?,khu=?,sizes=?,topping=? where id=?', v + (d['id'],))
-        return {'id': d['id']}
-    return {'id': c.execute('insert into items(name,grp,khu,sizes,topping) values(?,?,?,?,?)', v).lastrowid}
+    v, iid = clean_item(d), d.get('id')
+    moi = not iid
+    if moi:
+        iid = c.execute('insert into items(name,grp,khu,sizes,topping) values(?,?,?,?,?)', v).lastrowid
+    else:
+        c.execute('update items set name=?,grp=?,khu=?,sizes=?,topping=? where id=?', v + (iid,))
+    if not v[4] and ('opts' in d or moi):
+        gan_opt(c, iid, v[1], [int(i) for i in d['opts'] or []] if 'opts' in d else opt_cua_nhom(c, iid, v[1]))
+    return {'id': iid}
 
 
 def a_item_photo(c, d):
@@ -1449,6 +1467,8 @@ def a_items_import(c, d):
             updated += 1
         else:
             have[key] = c.execute('insert into items(name,grp,khu,sizes,topping) values(?,?,?,?,?)', v).lastrowid
+            if not v[4]:
+                gan_opt(c, have[key], v[1], opt_cua_nhom(c, have[key], v[1]))
             added += 1
     return {'added': added, 'updated': updated}
 

@@ -33,7 +33,7 @@ Mang thực đơn sang máy khác: *Chuyển máy / Nhập* → *Xuất thực �
 
 **Nhóm món:** bấm tên nhóm bên trái để đưa nhóm lên trước hoặc xuống sau khi bán hàng, đổi tên nhóm (trùng tên thì gộp lại), chọn nhóm có in tem.
 
-**Tùy chọn món:** mỗi bộ là một câu hỏi khi gọi món, ví dụ *Cấp độ cay* cho mì cay. *Phải chọn ít nhất* từ 1 trở lên thì bấm món là hiện bảng chọn ngay. Để 0 thì chỉ hiện khi bấm nút **⋯** trên món.
+**Tùy chọn món:** mỗi bộ là một câu hỏi khi gọi món, ví dụ *Cấp độ cay* cho mì cay. *Phải chọn ít nhất* từ 1 trở lên thì bấm món là hiện bảng chọn ngay. Để 0 thì chỉ hiện khi bấm nút **⋯** trên món. Lúc thêm hoặc sửa món có mục *Khi gọi món này thì hỏi* để chọn bộ cho món đó; món mới tự chọn sẵn theo các món cùng nhóm.
 
 ## Bán hàng
 

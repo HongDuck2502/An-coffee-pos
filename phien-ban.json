@@ -1,10 +1,10 @@
 {
- "version": "1.6.0",
- "note": "Thứ 4 gọi mì cay tự thêm trà chanh tặng; sao lưu ra USB; so tiền đầu ca với ca trước; báo điện thoại khi chốt ca, chi tiền từ két",
+ "version": "1.6.1",
+ "note": "Thêm món mới tự hỏi cấp độ cay, sốt và tự chọn nơi làm theo các món cùng nhóm; chỉnh được ngay trong màn hình thêm món",
  "files": {
-  "server.py": "4ae7e42d054f5056cc1203af23ed9323de0f23a8ca0c57e2064687897b9c29de",
-  "index.html": "0dc4d2b74cdef2ac96e0dc40a6f4f33e8fadeb2ac2b9fc8e43c4a8456116f67b",
-  "HUONG_DAN.md": "e51cbe87bc0bed4932ae05e7bcd2fa3c02da2b234af763208922ad158476dd0c",
+  "server.py": "bc8bcfb5128dd6239e308158e2eb36ed37ae0abd1c30ce51a65dbdd73f725492",
+  "index.html": "d89c8482f4f61e02df09aa7d96eb944caf9017910b064759dd3c1c22f2a977f7",
+  "HUONG_DAN.md": "c9ba17cd2dda8266f1e5e1a266b1ccef2fde8c2da622cf80e844e6617171bf7f",
   "chung-chi.pem": "09779d43b12d2d09cc5ccb8469580a2408693926d81ddab456bf9b9849930688"
  }
 }
