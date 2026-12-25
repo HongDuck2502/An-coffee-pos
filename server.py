@@ -36,7 +36,7 @@ HOST = '127.0.0.1'  # chỉ chính máy này mở được
 XA_PORT = int(os.environ.get('POS_XA_PORT') or 8099)  # cổng cho điện thoại, máy khác trong mạng quán (bật trong Cài đặt, phải đăng nhập)
 PORT = int(os.environ.get('POS_PORT') or 8090)
 LOCK = threading.Lock()
-VERSION = '1.7.0'
+VERSION = '1.7.1'
 KHO = 'HongDuck2502/An-coffee-pos'  # kho GitHub chứa bản cập nhật, dạng 'tài-khoản/tên-kho'. Trống thì ẩn phần cập nhật
 NGUON = os.environ.get('POS_NGUON') or (KHO and 'https://raw.githubusercontent.com/%s/main/' % KHO)
 TEP = ('server.py', 'index.html', 'HUONG_DAN.md', 'chung-chi.pem')  # chỉ những tệp này được thay khi cập nhật
@@ -173,6 +173,8 @@ def init_db():
             c.execute("alter table shifts add column dang text default ''")
         if 'lay' not in cot('shifts'):  # tiền lấy ra khỏi két khi chốt ca; null: ca chốt trước khi có phần này
             c.execute('alter table shifts add column lay integer')
+        if 'dau_sua' not in cot('shifts'):  # chủ quán sửa tiền đầu ca: từ bao nhiêu, lúc nào
+            c.execute("alter table shifts add column dau_sua text default ''")
         if 'truoc' not in cot('shifts'):  # tiền ca trước để lại, để so với tiền đầu ca; null: không biết
             c.execute('alter table shifts add column truoc integer')
         if 'thu_ngan' not in cot('orders'):
@@ -205,6 +207,8 @@ def init_db():
         if 'ghi_no' not in cot('orders'):
             c.execute('alter table orders add column kh_id integer default 0')
             c.execute('alter table orders add column ghi_no integer default 0')
+        if 'tra_sua' not in cot('orders'):  # đổi cách trả sau khi đã thu: từ gì sang gì, lúc nào, ai
+            c.execute("alter table orders add column tra_sua text default ''")
         bao_ca_moi = not one(c, "select 1 x from settings where key='bao_ca'")
         for k, v in DEFAULTS.items():
             c.execute('insert or ignore into settings values(?,?)', (k, v))
@@ -1065,6 +1069,13 @@ def de_lai(c):
     return {'v': s['counted'] - s['lay'], 'who': s['who'], 'closed': s['closed']} if s and s['lay'] is not None else None
 
 
+def dau_ca(d):
+    """Tiền đầu ca phải đếm: bỏ trống mà ghi 0 thì cuối ca tiền lẻ sẵn trong két hiện thành tiền thừa."""
+    if d.get('start') in (None, ''):
+        raise E('Hãy đếm và nhập tiền có sẵn trong két. Két trống thì nhập 0 vào ô Tiền lẻ.')
+    return money(d['start'], 'Tiền đầu ca')
+
+
 def mo_ca(c, ten, dau):
     t = de_lai(c)
     c.execute('insert into shifts(who,opened,day,start,dang,truoc) values(?,?,?,?,?,?)', (ten, now(), today(), dau, ten, t and t['v']))
@@ -1078,7 +1089,132 @@ def a_shift_open(c, d):
         raise E('Đang có ca mở')
     if not text(d, 'who'):
         raise E('Hãy ghi tên người thu ngân')
-    mo_ca(c, text(d, 'who'), money(d.get('start'), 'Tiền đầu ca'))
+    mo_ca(c, text(d, 'who'), dau_ca(d))
+
+
+def a_shift_start(c, d):
+    """Chủ quán sửa tiền đầu ca khi lúc mở ca đếm hoặc nhập nhầm."""
+    s = open_shift(c)
+    if not s:
+        raise E('Chưa mở ca')
+    moi, so = dau_ca(d), '{:,}'.format
+    if moi == s['start']:
+        return
+    ghi = '%s thành %s lúc %s' % (so(s['start']), so(moi), now()[11:16])
+    c.execute('update shifts set start=?, dau_sua=? where id=?', (moi, '; '.join(x for x in (s['dau_sua'], ghi) if x), s['id']))
+    them_bao(c, 'ca', 'Sửa tiền đầu ca · %s' % (s['dang'] or s['who']), ghi)
+
+
+def a_doi_tra(c, d):
+    """Bấm nhầm cách trả: đổi hóa đơn của ca đang mở giữa tiền mặt và chuyển khoản. Đổi sang chuyển khoản cần PIN (can_pin)."""
+    o, s = get_order(c, d.get('id'), 'paid'), open_shift(c)
+    if not s or s['id'] != o['shift_id']:
+        raise E('Ca của hóa đơn này đã chốt nên không sửa được')
+    if o['ghi_no'] or o['card']:
+        raise E('Hóa đơn ghi nợ thì hủy rồi thu lại')
+    bank = money(d.get('bank'), 'Chuyển khoản')
+    if bank > o['total']:
+        raise E('Tiền chuyển khoản lớn hơn số phải thu')
+    if bank == o['bank']:
+        return
+    cash, so, ai = o['total'] - bank, '{:,}'.format, d.get('_nguoi') or s['dang'] or s['who']
+    cach = lambda m, b: ' + '.join('%s %s' % (k, so(v)) for k, v in (('tiền mặt', m), ('chuyển khoản', b)) if v)
+    ghi = '%s thành %s lúc %s, %s' % (cach(o['cash'], o['bank']), cach(cash, bank), now()[11:16], ai)
+    c.execute('update orders set cash=?, bank=?, given=?, tra_sua=? where id=?',
+              (cash, bank, cash, '; '.join(x for x in (o['tra_sua'], ghi) if x), o['id']))
+    them_bao(c, 'tt', 'Đổi cách trả · %s · %s' % (o['code'], o['label']), ghi)
+
+
+def soi_ket(c, s, lech):
+    """Két lệch thì tìm trong ca những chỗ có thể là lý do. chac: trùng đúng số tiền lệch.
+    don: hóa đơn bấm nhầm cách trả, sửa được ngay; dau: xem lại tiền đầu ca."""
+    so, het = '{:,}'.format, s['closed'] or now()
+    ra, can = [], {abs(lech)}
+    gio = lambda x: (x or '')[11:16]
+
+    def them(t, chac=False, **k):
+        ra.append(dict(k, t=t, chac=chac))
+    ho = s['start'] - s['truoc'] if s['truoc'] is not None else 0
+    if ho and (ho < 0) == (lech > 0):
+        them('Lúc mở ca nhập tiền đầu ca %s, nhưng ca trước để lại %s: %s %s.' % (
+            so(s['start']), so(s['truoc']), 'thiếu' if ho < 0 else 'nhiều hơn', so(abs(ho))), abs(ho) == abs(lech), dau=1)
+        if abs(lech) > abs(ho):
+            can.add(abs(lech) - abs(ho))
+    elif lech > 0 and not s['start']:
+        them('Tiền đầu ca đang ghi là 0. Nếu lúc mở ca trong két đã có sẵn tiền lẻ thì phần thừa chính là số đó.', dau=1)
+    HD = rows(c, "select * from orders where shift_id=? and status in ('paid','void') order by id", (s['id'],))
+    don = lambda o: '%s · %s · %s' % (o['code'], o['label'], gio(o['closed']))
+    tra = rows(c, "select t.*, k.name from kh_tra t join khach k on k.id=t.kh_id where t.shift_id=? and t.huy=''", (s['id'],))
+    moves = rows(c, 'select * from cash_moves where shift_id=? order by id', (s['id'],))
+    # Đơn chưa bấm thanh toán lúc chốt: đang mở, hoặc ca sau mới thu
+    treo = [full(c, o) for o in rows(c, "select * from orders where opened<=? and (status='open' or (status='paid' and shift_id>?)) order by id", (het, s['id']))]
+    treo = [o for o in treo if o['total']]
+    if lech > 0:
+        for o in HD:
+            if o['status'] == 'void':
+                if o['cash'] in can:
+                    them('%s: hóa đơn %s tiền mặt đã hủy. Có thể chưa trả tiền lại cho khách.' % (don(o), so(o['cash'])), True)
+                continue
+            if o['bank'] in can:
+                them('%s: ghi chuyển khoản %s. Có thể khách đưa tiền mặt.' % (don(o), so(o['bank'])), True, don=o['id'], bank=0)
+            if o['cash'] and o['given'] - o['cash'] in can:
+                them('%s: khách đưa %s, phải thối %s. Có thể quên thối tiền.' % (don(o), so(o['given']), so(o['given'] - o['cash'])), True)
+            if o['ghi_no'] in can:
+                them('%s: ghi nợ %s. Có thể khách đã trả tiền mặt.' % (don(o), so(o['ghi_no'])), True)
+        for o in treo:
+            if o['total'] in can:
+                them('%s: đơn %s chưa bấm thanh toán. Có thể đã nhận tiền của khách.' % (o['label'], so(o['total'])), True)
+        for x in tra:
+            if x['bank'] in can:
+                them('%s trả nợ %s, ghi chuyển khoản. Có thể khách đưa tiền mặt.' % (x['name'], so(x['bank'])), True)
+        for m in moves:
+            if m['kind'] == 'chi' and m['amount'] in can:
+                them('%s: đã ghi chi %s (%s). Có thể chưa lấy tiền ra khỏi két.' % (gio(m['ts']), so(m['amount']), m['note']), True)
+        for x in rows(c, 'select * from cancels where ts between ? and ?', (s['opened'], het)):
+            if x['amount'] in can:
+                them('%s · %s: đã hủy món %s, %s. Có thể khách vẫn trả tiền món này.' % (x['label'], gio(x['ts']), x['name'], so(x['amount'])), True)
+        ck = [o for o in HD if o['status'] == 'paid' and o['bank']]
+        if ck:
+            them('Ca này có %d hóa đơn chuyển khoản, tổng %s. So với tiền về trong app ngân hàng: hóa đơn nào không có tiền về thì khách đã đưa tiền mặt.' % (len(ck), so(sum(o['bank'] for o in ck))))
+        if treo:
+            them('%d đơn chưa bấm thanh toán, tổng %s: %s. Đơn nào đã nhận tiền thì phải bấm thanh toán.' % (
+                len(treo), so(sum(o['total'] for o in treo)), ', '.join(o['label'] for o in treo[:6])))
+        them('Có bỏ thêm tiền lẻ vào két mà chưa ghi ở Thu khác không?')
+    else:
+        for o in HD:
+            if o['status'] == 'paid' and o['cash'] in can:
+                them('%s: ghi tiền mặt %s. Có thể khách chuyển khoản.' % (don(o), so(o['cash'])), True,
+                     **({} if o['ghi_no'] else {'don': o['id'], 'bank': o['total']}))
+        for x in tra:
+            if x['cash'] in can:
+                them('%s trả nợ %s, ghi tiền mặt. Có thể khách chuyển khoản.' % (x['name'], so(x['cash'])), True)
+        for m in moves:
+            if m['kind'] == 'thu' and m['amount'] in can:
+                them('%s: đã ghi thu %s (%s). Có thể chưa bỏ tiền vào két.' % (gio(m['ts']), so(m['amount']), m['note']), True)
+        them('Có lấy tiền trong két đi mua đồ mà chưa ghi ở Chi ra không?')
+        them('Có hóa đơn nào khách chuyển khoản mà bấm Tiền mặt không? So với tiền về trong app ngân hàng.')
+    chac = [x for x in ra if x['chac']]
+    return chac[:6] + [x for x in ra if not x['chac']]
+
+
+def a_shift_soi(c, d):
+    """Tìm lý do két lệch: ca đang mở với số vừa đếm, hoặc ca đã chốt (cần PIN chủ quán)."""
+    if d.get('id'):
+        s = one(c, 'select * from shifts where id=? and closed is not null', (d['id'],))
+        if not s:
+            raise E('Không tìm thấy ca này')
+        dem, phai = s['counted'], json.loads(s['summary'])['expected']
+    else:
+        s = open_shift(c)
+        if not s:
+            raise E('Chưa mở ca')
+        dem, phai = money(d.get('counted'), 'Tiền đếm được'), shift_sum(c, s)['expected']
+    ds = soi_ket(c, s, dem - phai) if dem != phai else []
+    if s['closed']:
+        for x in ds:
+            for k in ('don', 'dau'):
+                x.pop(k, None)
+    return {'lech': dem - phai, 'dem': dem, 'phai': phai, 'ds': ds}
 
 
 def a_cash_move(c, d):
@@ -1107,6 +1243,7 @@ def a_shift_close(c, d):
     if lay is not None and lay > dem:
         raise E('Trong két chỉ có %s, không lấy ra nhiều hơn được' % '{:,}'.format(dem))
     u = shift_sum(c, s)
+    ly_do = next((x['t'] for x in soi_ket(c, s, dem - u['expected']) if x['chac']), '') if dem != u['expected'] else ''
     c.execute('update shifts set closed=?, counted=?, lay=?, note=?, summary=? where id=?',
               (now(), dem, lay, text(d, 'note'), json.dumps(u, ensure_ascii=False), s['id']))
     lech, so = dem - u['expected'], '{:,}'.format
@@ -1115,7 +1252,7 @@ def a_shift_close(c, d):
                  s['opened'][11:16], now()[11:16], u['n'], so(u['bank']), so(u['cash']), ', ghi nợ ' + so(u['no']) if u['no'] else '', so(u['chi']), so(dem),
                  'khớp' if not lech else ('thừa ' if lech > 0 else 'THIẾU ') + so(abs(lech)),
                  '' if lay is None else '\nLấy ra %s, còn lại trong két %s' % (so(lay), so(dem - lay)),
-                 '\nGhi chú: ' + text(d, 'note') if text(d, 'note') else ''), 4 if lech else 3)
+                 ('\nCó thể do: ' + ly_do if ly_do else '') + ('\nGhi chú: ' + text(d, 'note') if text(d, 'note') else '')), 4 if lech else 3)
     CO_SL.set()
     CO_BAO.set()
     return a_shift_last(c, d)
@@ -1665,7 +1802,7 @@ PHIEN, SAI = {}, [0, 0]  # phiên đã mở khóa {mã: hết hạn}; [số lầ
 KHOA = {'void', 'report', 'shifts', 'item_save', 'item_photo', 'items_set', 'item_delete', 'items_delete', 'item_restore',
         'items_import', 'menu_import', 'opt_save', 'opt_delete', 'muc_save', 'nhom_save', 'nhom_doi', 'table_save', 'tables_add',
         'table_delete', 'settings', 'backup', 'autostart', 'pin_set', 'update', 'kh_tra_huy', 'kh_xoa',
-        'kh_dc', 'kh_dc_huy', 'sl_o', 'sl_dat'}
+        'kh_dc', 'kh_dc_huy', 'sl_o', 'sl_dat', 'shift_start'}
 
 
 class Khoa(E):
@@ -1699,6 +1836,11 @@ def can_pin(c, act, d):
     if act == 'bill':
         o, s = one(c, 'select shift_id from orders where id=?', (d.get('id'),)), open_shift(c)
         return bool(o) and (not s or o['shift_id'] != s['id'])
+    if act == 'shift_soi':
+        return bool(d.get('id'))
+    if act == 'doi_tra':  # đổi sang chuyển khoản làm két bớt phần phải có nên chủ quán phải duyệt
+        o = one(c, 'select bank from orders where id=?', (d.get('id'),))
+        return bool(o) and money(d.get('bank')) > o['bank']
     if act == 'shift_open':
         return bool(setting(c, 'ql_url'))
     return act in KHOA or (act == 'discount' and money(d.get('value')) > 0)
@@ -2124,9 +2266,11 @@ def nv_kiem(i, pin):
 
 def nv_vao(d):
     """Nhân viên chọn tên, nhập PIN chấm công để mở ca, hoặc nhận quầy giữa ca (đổi người)."""
-    i, pin, dau = money(d.get('id'), 'Nhân viên'), text(d, 'pin'), money(d.get('start'), 'Tiền đầu ca')
+    i, pin, dau = money(d.get('id'), 'Nhân viên'), text(d, 'pin'), 0
     if not i or not pin:
         raise E('Hãy chọn tên và nhập mã PIN')
+    if d.get('mo_ca'):
+        dau = dau_ca(d)
     with LOCK:
         c = connect()
         s = open_shift(c)
@@ -2332,7 +2476,7 @@ BOOT = secrets.token_hex(4)  # mỗi lần mở phần mềm một mã, để tr
 XA_HAN = 12 * 3600  # 12 giờ không dùng thì phải đăng nhập lại
 NV_DUOC = {'state', 'line_add', 'line_edit', 'line_set', 'line_note', 'send', 'move', 'split', 'ship', 'in_gui', 'xa_ra', 'nv_ds', 'doi'}  # nhân viên: chỉ order
 XA_CAM = {'autostart', 'sl_o', 'sl_dat', 'print', 'tem', 'in_lay', 'unlock', 'lock'}  # máy quầy mới làm được
-CHI_DOC = {'state', 'kh_xem', 'bills', 'bill', 'report', 'shifts', 'shift_last', 'printers', 'menu_export', 'items_removed', 'doi', 'sl_o'}
+CHI_DOC = {'state', 'kh_xem', 'bills', 'bill', 'report', 'shifts', 'shift_last', 'shift_soi', 'printers', 'menu_export', 'items_removed', 'doi', 'sl_o'}
 
 
 IP_NHO = [0, []]

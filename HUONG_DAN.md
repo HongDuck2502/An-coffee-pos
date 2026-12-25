@@ -131,6 +131,8 @@ Sau đó trên điện thoại bật Tailscale, mở địa chỉ đó (địa c
 
 ## Nhân viên mở ca
 
+Mở ca phải đếm và nhập tiền có sẵn trong két; két trống thì nhập 0 vào ô *Tiền lẻ*. Bỏ trống thì không mở được, vì tiền lẻ có sẵn sẽ thành tiền thừa lúc chốt ca. Nhập nhầm thì chủ quán bấm *Ca & két → Sửa tiền đầu ca*, cần mã PIN.
+
 Lúc mở ca, phần mềm hiện *Ca trước để lại* bao nhiêu và báo ngay nếu đếm thừa hoặc thiếu. Vẫn mở ca được khi lệch; số lệch hiện ở *Ca & két*, in trên phiếu chốt ca và báo về điện thoại.
 
 Đã nối app quản lý quán (xem *Cách nối* bên dưới) thì nhân viên mở ca bằng tên và **mã PIN chấm công** của mình: *Ca & két → Mở ca*, chạm vào tên, nhập PIN, nhập tiền trong két. Danh sách nhân viên và PIN lấy từ app quản lý, không phải nhập lại ở đây. Ai chưa có PIN thì đặt ở app quản lý.
@@ -146,6 +148,10 @@ Chưa nối app quản lý thì mở ca như trước, gõ tên người thu ng�
 ## Cuối ca
 
 **Ca & két** → *Chốt ca*: đếm tiền trong két, nhập số tờ từng loại 500.000, 200.000… đến 1.000, tiền xu hoặc số lẻ ghi vào ô *Tiền lẻ*. Phần mềm tự cộng tổng. Ô *Tiền lấy ra khỏi két* tự điền phần vượt quá tiền đầu ca, sửa được nếu lấy số khác; ngay dưới là số *Còn lại trong két* để bàn giao ca sau. Hai số này in trên phiếu chốt ca và hiện ở bảng *Các ca đã chốt*. Phiếu chốt ca có đủ số để điền phần Két tiền bên phần mềm quản lý quán. Hóa đơn chỉ hủy được khi ca của nó chưa chốt.
+
+**Két thừa hoặc thiếu:** nhập xong số tờ là thấy ngay *Thừa* hay *Thiếu* bao nhiêu. Bấm *Chốt ca* khi còn lệch thì phần mềm hiện các chỗ có thể là lý do: tiền đầu ca nhập sai, hóa đơn ghi chuyển khoản nhưng khách đưa tiền mặt, đơn chưa bấm thanh toán, quên thối tiền, tiền chi đã ghi mà chưa lấy ra… Chỗ nào ghi *Trùng đúng số tiền* thì xem trước. Đây là gợi ý, phải hỏi lại người đứng quầy hoặc xem app ngân hàng rồi mới sửa. Tìm ra thì bấm nút sửa ngay tại đó; không tìm ra thì ghi vào *Ghi chú* rồi bấm *Vẫn chốt ca*. Ca đã chốt thì chủ quán bấm *Vì sao?* ở bảng *Các ca đã chốt*.
+
+**Bấm nhầm cách trả:** vào *Hóa đơn*, chạm hóa đơn, bấm *Sửa cách trả*. Chỉ sửa được khi ca chưa chốt. Đổi sang chuyển khoản cần mã PIN chủ quán, đổi sang tiền mặt thì không. Lần sửa được ghi lại trên hóa đơn.
 
 Đã nối app quản lý quán thì ca vừa chốt **tự gửi** sang đó, không phải bấm gì: thừa thiếu két hiện ở Tổng quan và Rà soát tuần, tiền chi từ két vào *Tài chính → Chi phí khác* để chủ quán phân loại. Laptop đang tắt thì gửi bù khi bật lại, trong vòng 7 ngày.
 
