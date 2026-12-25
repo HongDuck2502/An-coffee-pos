@@ -1,10 +1,10 @@
 {
- "version": "1.7.1",
- "note": "Bắt buộc đếm tiền đầu ca; chốt ca báo ngay thừa thiếu và chỉ ra lý do; sửa được cách trả và tiền đầu ca khi bấm nhầm",
+ "version": "1.7.2",
+ "note": "Tiền phải có, thừa thiếu két chỉ chủ quán xem được; nhân viên chỉ đếm tiền rồi chốt ca",
  "files": {
-  "server.py": "e95674cb84ca90164e3afe78f8407b1325d4665ad04a9646d235fc49cf466356",
-  "index.html": "848820126eb81eb15cc8625eae39d5696b0f4b5498a6f315988d602a97cf1a89",
-  "HUONG_DAN.md": "2e8ab0a9848da74340880f00014cc77f792d2ece77be75413bc69045dd17e270",
+  "server.py": "8b18acb0f1bb9f30d3e1df96d098bf18d68de8a3178a513244fd25852fe7abb5",
+  "index.html": "b42e88a385510ee2ee8cdaf8ca2443fc41ee5909a3f0a5a9d520971229fad67c",
+  "HUONG_DAN.md": "0c8dea5a666a70b7ad5a02be92ce13c6e08d23214607de493564b88b07b670ca",
   "chung-chi.pem": "09779d43b12d2d09cc5ccb8469580a2408693926d81ddab456bf9b9849930688"
  }
 }

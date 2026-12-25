@@ -36,7 +36,7 @@ HOST = '127.0.0.1'  # chỉ chính máy này mở được
 XA_PORT = int(os.environ.get('POS_XA_PORT') or 8099)  # cổng cho điện thoại, máy khác trong mạng quán (bật trong Cài đặt, phải đăng nhập)
 PORT = int(os.environ.get('POS_PORT') or 8090)
 LOCK = threading.Lock()
-VERSION = '1.7.1'
+VERSION = '1.7.2'
 KHO = 'HongDuck2502/An-coffee-pos'  # kho GitHub chứa bản cập nhật, dạng 'tài-khoản/tên-kho'. Trống thì ẩn phần cập nhật
 NGUON = os.environ.get('POS_NGUON') or (KHO and 'https://raw.githubusercontent.com/%s/main/' % KHO)
 TEP = ('server.py', 'index.html', 'HUONG_DAN.md', 'chung-chi.pem')  # chỉ những tệp này được thay khi cập nhật
@@ -496,6 +496,12 @@ def shift_sum(c, s):
     r['start'] = s['start']
     r['expected'] = s['start'] + r['cash'] + r['tra_cash'] + r['thu'] - r['chi']  # khách trả nợ bằng tiền mặt cũng vào két
     return r
+
+
+def giau_ket(s):
+    """Chưa nhập PIN chủ quán thì không gửi số tiền phải có, để nhân viên đếm thật chứ không gõ cho khớp."""
+    if s and s.get('sum'):
+        s['sum'] = {k: v for k, v in s['sum'].items() if k not in ('expected', 'cash', 'bank', 'card', 'no', 'tra_cash', 'tra_bank')}
 
 
 def state(c):
@@ -1198,7 +1204,7 @@ def soi_ket(c, s, lech):
 
 
 def a_shift_soi(c, d):
-    """Tìm lý do két lệch: ca đang mở với số vừa đếm, hoặc ca đã chốt (cần PIN chủ quán)."""
+    """Tìm lý do két lệch: ca đang mở với số vừa đếm, hoặc ca đã chốt. Cần PIN chủ quán."""
     if d.get('id'):
         s = one(c, 'select * from shifts where id=? and closed is not null', (d['id'],))
         if not s:
@@ -1802,7 +1808,7 @@ PHIEN, SAI = {}, [0, 0]  # phiên đã mở khóa {mã: hết hạn}; [số lầ
 KHOA = {'void', 'report', 'shifts', 'item_save', 'item_photo', 'items_set', 'item_delete', 'items_delete', 'item_restore',
         'items_import', 'menu_import', 'opt_save', 'opt_delete', 'muc_save', 'nhom_save', 'nhom_doi', 'table_save', 'tables_add',
         'table_delete', 'settings', 'backup', 'autostart', 'pin_set', 'update', 'kh_tra_huy', 'kh_xoa',
-        'kh_dc', 'kh_dc_huy', 'sl_o', 'sl_dat', 'shift_start'}
+        'kh_dc', 'kh_dc_huy', 'sl_o', 'sl_dat', 'shift_start', 'shift_soi'}
 
 
 class Khoa(E):
@@ -1836,8 +1842,6 @@ def can_pin(c, act, d):
     if act == 'bill':
         o, s = one(c, 'select shift_id from orders where id=?', (d.get('id'),)), open_shift(c)
         return bool(o) and (not s or o['shift_id'] != s['id'])
-    if act == 'shift_soi':
-        return bool(d.get('id'))
     if act == 'doi_tra':  # đổi sang chuyển khoản làm két bớt phần phải có nên chủ quán phải duyệt
         o = one(c, 'select bank from orders where id=?', (d.get('id'),))
         return bool(o) and money(d.get('bank')) > o['bank']
@@ -2708,6 +2712,10 @@ class Handler(BaseHTTPRequestHandler):
                     out = {'ok': True, 'res': res, 'tang': dict(TANG), 'state': dict(state(c), pin=bool(co_pin(c)), mo=mo and req['action'] != 'lock', doi=DOI[0], boot=BOOT,
                                                                 xa={'vai': p['vai'], 'ten': p['ten']} if p else None,
                                                                 xa_dc=['http://%s:%d' % (i, XA_PORT) for i in lan_ips()] if XA_SRV[0] and not p else [], xa_loi=XA_LOI[0])}
+                    if not out['state']['mo']:
+                        giau_ket(out['state']['shift'])
+                        if req['action'] in ('shift_close', 'shift_last'):
+                            giau_ket(res)
                 finally:
                     c.close()
         except E as e:
