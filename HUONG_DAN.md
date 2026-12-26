@@ -29,6 +29,8 @@ Bấm đúp **Chay.bat**. Trình duyệt tự mở http://localhost:8090. Giữ 
 
 Vào **Thực đơn**. Sửa tên, giá, nhóm, nơi làm ngay trên bảng: rời ô là tự lưu. Tick nhiều món để đổi nhóm, đổi nơi làm hoặc xóa một lượt. Bấm ô ảnh để chọn ảnh món. Món lỡ xóa khôi phục được ở *Món đã bỏ*.
 
+**Lỡ chỉnh nhầm thực đơn:** bấm **Lấy lại thực đơn cũ**, chọn ngày giờ lúc thực đơn còn đúng. Phần mềm liệt kê món, giá, nhóm, bộ tùy chọn nào khác bây giờ; tick chỗ muốn trả về như cũ rồi bấm *Lấy lại chỗ đã tick*. Lấy từ bản sao lưu mỗi ngày trong máy, giữ 30 ngày. Hóa đơn không bị ảnh hưởng, và phần mềm sao lưu trước khi đổi nên lấy lại nhầm vẫn quay về được. Chủ quán làm được cả trên điện thoại.
+
 Mang thực đơn sang máy khác: *Chuyển máy / Nhập* → *Xuất thực đơn*, chép tệp sang máy kia rồi bấm *Nhận tệp thực đơn*. Ảnh món nằm trong `du-lieu/anh/`, bản sao lưu hằng ngày không gồm ảnh.
 
 **Nhóm món:** bấm tên nhóm bên trái để đưa nhóm lên trước hoặc xuống sau khi bán hàng, đổi tên nhóm (trùng tên thì gộp lại), chọn nhóm có in tem.

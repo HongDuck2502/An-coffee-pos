@@ -1,10 +1,10 @@
 {
- "version": "1.7.2",
- "note": "Tiền phải có, thừa thiếu két chỉ chủ quán xem được; nhân viên chỉ đếm tiền rồi chốt ca",
+ "version": "1.7.3",
+ "note": "Thêm nút Lấy lại thực đơn cũ: lỡ chỉnh nhầm món, giá, sốt thì chọn ngày còn đúng và trả lại đúng chỗ bị đổi, làm được cả trên điện thoại",
  "files": {
-  "server.py": "8b18acb0f1bb9f30d3e1df96d098bf18d68de8a3178a513244fd25852fe7abb5",
-  "index.html": "b42e88a385510ee2ee8cdaf8ca2443fc41ee5909a3f0a5a9d520971229fad67c",
-  "HUONG_DAN.md": "0c8dea5a666a70b7ad5a02be92ce13c6e08d23214607de493564b88b07b670ca",
+  "server.py": "7dc6109f2bd9fc3a415f7496ceedd763132655b109b832292eefe07d3e5d7612",
+  "index.html": "293a5360d5db5267391dc10d72f2d6957fa4105a8d32125374e697ab6f07a566",
+  "HUONG_DAN.md": "bd394f4de35839bfdb267a5c53e373d38c2ec69637431d894414de58d6455e61",
   "chung-chi.pem": "09779d43b12d2d09cc5ccb8469580a2408693926d81ddab456bf9b9849930688"
  }
 }
