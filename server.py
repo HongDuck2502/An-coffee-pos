@@ -23,6 +23,7 @@ import sys
 import threading
 import time
 import traceback
+import unicodedata
 import urllib.request
 import webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -36,7 +37,7 @@ HOST = '127.0.0.1'  # chỉ chính máy này mở được
 XA_PORT = int(os.environ.get('POS_XA_PORT') or 8099)  # cổng cho điện thoại, máy khác trong mạng quán (bật trong Cài đặt, phải đăng nhập)
 PORT = int(os.environ.get('POS_PORT') or 8090)
 LOCK = threading.Lock()
-VERSION = '1.7.3'
+VERSION = '1.7.4'
 KHO = 'HongDuck2502/An-coffee-pos'  # kho GitHub chứa bản cập nhật, dạng 'tài-khoản/tên-kho'. Trống thì ẩn phần cập nhật
 NGUON = os.environ.get('POS_NGUON') or (KHO and 'https://raw.githubusercontent.com/%s/main/' % KHO)
 TEP = ('server.py', 'index.html', 'HUONG_DAN.md', 'chung-chi.pem')  # chỉ những tệp này được thay khi cập nhật
@@ -239,7 +240,48 @@ def init_db():
                 for k in LOAI:
                     a_muc_save(c, {'loai': k, 'muc': ['0%', '30%', '50%', '70%'], 'grps': grps[k], 'bat_buoc': k in cu and cu[k]['min']})
                 c.execute("insert into settings values('muc_moc','1')")
+    if not one(c, "select 1 x from settings where key='sua_ga_2612'"):
+        try:
+            with c:
+                sua_ga(c)
+                c.execute("insert into settings values('sua_ga_2612','1')")
+        except Exception:  # noqa  chỉnh không được thì thực đơn giữ nguyên, phần mềm vẫn phải mở
+            traceback.print_exc()
     c.close()
+
+
+# Một lần, chủ quán nhờ ngày 26/12/2026: tick nhầm phần chọn sốt của món gà, tick lại theo thực đơn quán
+BO_GA = {'sốt cơm gà': (['sốt mắm tỏi', 'sốt tiêu tỏi', 'sốt cay', 'sốt ngọt'], 1, 1),
+         'chọn vị': (['truyền thống', 'sốt ngọt', 'sốt cay', 'sốt phô mai', 'lắc phô mai tuyết', 'sốt mù tạt mật ong'], 2, 3)}
+
+
+def sua_ga(c):
+    """Cơm gà hỏi 1 loại sốt, Gà Viên Mix Vị hỏi 2 đến 3 vị, món gà khác không hỏi. Chỉ sửa bộ tùy chọn, không đụng món, giá, sốt."""
+    gon = lambda x: ' '.join(unicodedata.normalize('NFC', x or '').casefold().split())
+    nhom_ga = ('cơm gà', 'gà viên', 'đùi gà')
+    mon = rows(c, 'select * from items where active=1 order by id')
+    ga = {i['id']: gon(i['name']) for i in mon if not i['topping'] and gon(i['grp']) in nhom_ga}
+    sot = {gon(i['name']): i['id'] for i in reversed(mon) if i['topping']}
+    ap = {'sốt cơm gà': [i for i, x in ga.items() if x.startswith('cơm') and 'sốt' in x.split()], 'chọn vị': [i for i, x in ga.items() if 'mix' in x.split()]}
+    la_sot = {sot[x] for v in BO_GA.values() for x in v[0] if x in sot}
+    co, truoc = {}, doc_menu(c)
+    for o in truoc['o'].values():
+        k = gon(o['name'])
+        if k in BO_GA and k not in co:
+            co[k] = o
+        elif la_sot & set(o['picks']):  # bộ sốt khác tick lạc sang món gà thì thôi hỏi ở món gà
+            g, i = [x for x in o['grps'] if gon(x) not in nhom_ga], [x for x in o['items'] if x not in ga]
+            if not g and not i:
+                c.execute('delete from opts where id=?', (o['id'],))
+            else:
+                c.execute('update opts set grps=?, items=? where id=?', (json.dumps(g, ensure_ascii=False), json.dumps(i), o['id']))
+    for k, (ten, lo, hi) in BO_GA.items():
+        picks, o = [sot[x] for x in ten if x in sot], co.get(k)
+        if ap[k] and len(picks) >= lo:
+            a_opt_save(c, {'id': o and o['id'], 'name': o['name'] if o else k.capitalize(), 'min': lo, 'max': hi, 'picks': picks, 'items': ap[k], 'grps': []})
+    L = so_menu(doc_menu(c), truoc)
+    if L:
+        them_bao(c, 'ca', 'Đã tick lại phần chọn sốt món gà', '; '.join(x['t'] for x in L)[:600], 3)
 
 
 def seed(c, d):

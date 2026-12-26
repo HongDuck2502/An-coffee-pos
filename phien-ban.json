@@ -1,8 +1,8 @@
 {
- "version": "1.7.3",
- "note": "Thêm nút Lấy lại thực đơn cũ: lỡ chỉnh nhầm món, giá, sốt thì chọn ngày còn đúng và trả lại đúng chỗ bị đổi, làm được cả trên điện thoại",
+ "version": "1.7.4",
+ "note": "Tick lại phần chọn sốt món gà theo thực đơn quán: cơm gà hỏi 1 loại sốt, Gà Viên Mix Vị hỏi 2 đến 3 vị, không đổi món hay giá. Thêm nút Lấy lại thực đơn cũ khi lỡ chỉnh nhầm",
  "files": {
-  "server.py": "7dc6109f2bd9fc3a415f7496ceedd763132655b109b832292eefe07d3e5d7612",
+  "server.py": "52c85ba7b542e287c35d42d82140f5951bef3001900c5199a482efc6b31aea91",
   "index.html": "293a5360d5db5267391dc10d72f2d6957fa4105a8d32125374e697ab6f07a566",
   "HUONG_DAN.md": "bd394f4de35839bfdb267a5c53e373d38c2ec69637431d894414de58d6455e61",
   "chung-chi.pem": "09779d43b12d2d09cc5ccb8469580a2408693926d81ddab456bf9b9849930688"
