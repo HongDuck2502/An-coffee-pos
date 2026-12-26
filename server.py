@@ -36,7 +36,7 @@ HOST = '127.0.0.1'  # chỉ chính máy này mở được
 XA_PORT = int(os.environ.get('POS_XA_PORT') or 8099)  # cổng cho điện thoại, máy khác trong mạng quán (bật trong Cài đặt, phải đăng nhập)
 PORT = int(os.environ.get('POS_PORT') or 8090)
 LOCK = threading.Lock()
-VERSION = '1.7.2'
+VERSION = '1.7.5'
 KHO = 'HongDuck2502/An-coffee-pos'  # kho GitHub chứa bản cập nhật, dạng 'tài-khoản/tên-kho'. Trống thì ẩn phần cập nhật
 NGUON = os.environ.get('POS_NGUON') or (KHO and 'https://raw.githubusercontent.com/%s/main/' % KHO)
 TEP = ('server.py', 'index.html', 'HUONG_DAN.md', 'chung-chi.pem')  # chỉ những tệp này được thay khi cập nhật
@@ -2480,7 +2480,7 @@ BOOT = secrets.token_hex(4)  # mỗi lần mở phần mềm một mã, để tr
 XA_HAN = 12 * 3600  # 12 giờ không dùng thì phải đăng nhập lại
 NV_DUOC = {'state', 'line_add', 'line_edit', 'line_set', 'line_note', 'send', 'move', 'split', 'ship', 'in_gui', 'xa_ra', 'nv_ds', 'doi'}  # nhân viên: chỉ order
 XA_CAM = {'autostart', 'sl_o', 'sl_dat', 'print', 'tem', 'in_lay', 'unlock', 'lock'}  # máy quầy mới làm được
-CHI_DOC = {'state', 'kh_xem', 'bills', 'bill', 'report', 'shifts', 'shift_last', 'shift_soi', 'printers', 'menu_export', 'items_removed', 'doi', 'sl_o'}
+CHI_DOC = {'state', 'kh_xem', 'bills', 'bill', 'report', 'shifts', 'shift_last', 'shift_soi', 'printers', 'menu_export', 'items_removed', 'doi', 'sl_o', 'goi'}
 
 
 IP_NHO = [0, []]
@@ -2574,7 +2574,7 @@ def a_in_gui(c, d):
 
 
 # Chuông báo chế biến: laptop có loa mở trang #/chuong ở cổng điện thoại, kêu khi điện thoại báo chế biến
-TING, TING_CV = [0, []], threading.Condition()
+TING, TING_CV = [0, []], threading.Condition()  # Condition dùng khóa lồng được: a_goi gọi bao_ting bên trong
 
 
 def bao_ting(label, nguoi):
@@ -2584,13 +2584,111 @@ def bao_ting(label, nguoi):
         TING_CV.notify_all()
 
 
-def ting_cho(d):
-    """Trang chuông hỏi, chờ tới 25 giây đến khi có lần báo mới. Không cần đăng nhập: chỉ có tên bàn và giờ."""
-    n, cu = d.get('n'), d.get('boot') == BOOT
+# Chủ quán gọi quán: laptop reo và máy quầy hiện lời gọi tới khi có người bấm Đã nghe ở một trong hai máy.
+# nghe: số cửa sổ chuông đang chờ; luc, quay: lần cuối cửa sổ chuông, máy quầy hỏi; x: lời gọi; tu: gọi lúc nào
+GOI = {'n': 0, 'nhan': '', 'o': '', 'nghe': 0, 'luc': 0, 'quay': 0, 'x': None, 'tu': 0}
+
+
+def a_goi(c, d):
+    loi = text(d, 'loi')[:80] or 'Gọi nhân viên'
     with TING_CV:
-        if cu and n == TING[0]:
-            TING_CV.wait_for(lambda: TING[0] != n, timeout=25)
-        return {'n': TING[0], 'boot': BOOT, 'ban': VERSION, 'ds': [x for x in TING[1] if cu and isinstance(n, int) and x['n'] > n]}
+        lap, quay = GOI['nghe'] > 0 or time.time() - GOI['luc'] < 8, time.time() - GOI['quay'] < 10
+        if lap or quay:
+            bao_ting(loi, d.get('_nguoi') or 'Chủ quán')
+            TING[1][-1]['goi'] = 1
+            GOI.update(n=TING[0], nhan='', o='', x=TING[1][-1], tu=time.time())
+    if not (lap or quay):
+        raise E('Ở quán chưa mở cửa sổ chuông trên laptop, màn hình POS ở máy quầy cũng đang tắt, nên không gọi được.')
+    return {'n': GOI['n'], 'lap': lap}
+
+
+def a_goi_khoa(c, d):
+    """Mã của phím tắt Gọi quán trên màn hình điện thoại: chỉ gọi được, không xem hay sửa được gì."""
+    if not sl_doc(c, 'goi_khoa'):
+        c.execute("insert or replace into settings values('goi_khoa',?)", (secrets.token_urlsafe(18),))
+    return sl_doc(c, 'goi_khoa')
+
+
+def goi_phim(d):
+    """Gọi bằng phím tắt, không cần đăng nhập."""
+    with LOCK:
+        c = connect()
+        try:
+            ma = sl_doc(c, 'goi_khoa')
+            if not ma or not secrets.compare_digest(text(d, 'k').encode(), ma.encode()):
+                raise E('Phím tắt này không còn dùng được. Hãy vào POS, bấm Gọi quán rồi tạo lại.')
+            return a_goi(c, {'loi': d.get('loi')})
+        finally:
+            c.close()
+
+
+def goi_xem(d):
+    with TING_CV:
+        return {'ts': GOI['nhan'], 'o': GOI['o']} if d.get('n') == GOI['n'] and GOI['nhan'] else None
+
+
+# Biểu tượng của phím tắt Gọi quán trên màn hình điện thoại
+GOI_ANH = base64.b64decode(
+    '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')
+
+
+def goi_nhan(d, o):
+    """Bấm Đã nghe ở laptop hoặc máy quầy; máy kia tắt theo."""
+    with TING_CV:
+        if d.get('n') == GOI['n'] and d.get('boot') == BOOT and not GOI['nhan']:
+            GOI.update(nhan=now(), o=o)
+            TING_CV.notify_all()
+
+
+def goi_cho():
+    """Lời gọi chưa ai nghe để máy quầy hiện, trong 10 phút."""
+    with TING_CV:
+        GOI['quay'] = time.time()
+        return dict(GOI['x'], boot=BOOT) if GOI['x'] and not GOI['nhan'] and time.time() - GOI['tu'] < 600 else None
+
+
+def ting_cho(d):
+    """Trang chuông hỏi, chờ tới 25 giây đến khi có lần báo mới. Không cần đăng nhập: chỉ có tên bàn, lời gọi và giờ."""
+    n, cu, reo = d.get('n'), d.get('boot') == BOOT, d.get('reo')  # reo: lời gọi laptop đang reo; máy quầy bấm Đã nghe thì trả lời ngay để tắt
+    nghe = lambda: bool(reo) and reo == GOI['n'] and bool(GOI['nhan'])
+    with TING_CV:
+        if cu and n == TING[0] and not nghe():
+            GOI['nghe'] += 1
+            try:
+                TING_CV.wait_for(lambda: TING[0] != n or nghe(), timeout=25)
+            finally:
+                GOI['nghe'] -= 1
+        GOI['luc'] = time.time()
+        return {'nghe': nghe(), 'n': TING[0], 'boot': BOOT, 'ban': VERSION, 'ds': [x for x in TING[1] if cu and isinstance(n, int) and x['n'] > n]}
 
 
 def in_lay():
@@ -2633,10 +2731,16 @@ class Handler(BaseHTTPRequestHandler):
         if m and self.host_ok() and os.path.isfile(os.path.join(ANH, m.group(1))):
             with open(os.path.join(ANH, m.group(1)), 'rb') as f:
                 return self.reply(200, f.read(), 'image/jpeg', 'max-age=31536000, immutable')
+        if self.xa and self.path == '/goi.png':
+            return self.reply(200, GOI_ANH, 'image/png', 'max-age=86400')
         if not self.host_ok() or self.path.split('?')[0] not in ('/', '/index.html'):
             return self.reply(404, 'Not found')
         with open(os.path.join(BASE, 'index.html'), 'rb') as f:
-            self.reply(200, f.read(), 'text/html; charset=utf-8')
+            b = f.read()
+        if self.xa and self.path.split('?')[-1].startswith('goi='):  # trang phím tắt: tên và biểu tượng khi thêm vào màn hình chính
+            b = b.replace('<title>An Coffee · Bán hàng</title>'.encode(), ('<title>Gọi quán</title><link rel="apple-touch-icon" href="/goi.png"><meta name="apple-mobile-web-app-title" content="Gọi quán">'
+                                                                          '<meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes">').encode(), 1)
+        self.reply(200, b, 'text/html; charset=utf-8')
 
     def do_POST(self):
         # Bắt buộc JSON và đúng Host để trang web lạ không gọi lén được vào máy tính tiền
@@ -2649,6 +2753,11 @@ class Handler(BaseHTTPRequestHandler):
             if self.xa:
                 if act == 'ting':
                     return self.reply(200, json.dumps({'ok': True, 'res': ting_cho(req.get('data') or {})}, ensure_ascii=False), 'application/json; charset=utf-8')
+                if act in ('goi_phim', 'goi_xem'):  # phím tắt có mã riêng; goi_xem chỉ cho biết giờ đã nghe
+                    return self.reply(200, json.dumps({'ok': True, 'res': (goi_phim if act == 'goi_phim' else goi_xem)(req.get('data') or {})}, ensure_ascii=False), 'application/json; charset=utf-8')
+                if act == 'ting_nhan':
+                    goi_nhan(req.get('data') or {}, 'laptop')
+                    return self.reply(200, json.dumps({'ok': True, 'res': 1}), 'application/json; charset=utf-8')
                 if act in ('xa_vao', 'nv_ds') and not xa_kiem(req.get('xa')):  # màn đăng nhập: danh sách tên nhân viên, kiểm PIN
                     return self.reply(200, json.dumps({'ok': True, 'res': (xa_vao if act == 'xa_vao' else nv_ds)(req.get('data') or {})}, ensure_ascii=False), 'application/json; charset=utf-8')
                 p = xa_kiem(req.get('xa'))
@@ -2658,8 +2767,11 @@ class Handler(BaseHTTPRequestHandler):
                     raise E('Việc này làm ở máy quầy' if act in XA_CAM else 'Việc này cần chủ quán')
                 if act == 'doi':  # điện thoại hỏi mỗi vài giây xem có gì mới, không cần gửi cả dữ liệu
                     return self.reply(200, json.dumps({'ok': True, 'res': DOI[0]}), 'application/json; charset=utf-8')
+            elif act == 'ting_nhan':
+                goi_nhan(req.get('data') or {}, 'máy quầy')
+                return self.reply(200, json.dumps({'ok': True, 'res': 1}), 'application/json; charset=utf-8')
             elif act == 'in_lay':
-                return self.reply(200, json.dumps({'ok': True, 'res': in_lay()}, ensure_ascii=False), 'application/json; charset=utf-8')
+                return self.reply(200, json.dumps({'ok': True, 'res': dict(in_lay(), goi=goi_cho())}, ensure_ascii=False), 'application/json; charset=utf-8')
             if req.get('action') == 'print':
                 raw_print(req.get('data') or {})
                 return self.reply(200, '{"ok": true}', 'application/json; charset=utf-8')

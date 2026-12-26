@@ -90,6 +90,9 @@ dialog.tt{width:min(1240px,96vw);overflow:hidden}.tt form{display:grid;grid-temp
 .ttm th{position:sticky;top:0;background:var(--kem2);white-space:nowrap}.ttm{--h:11px;--c:16px}.ttm td{vertical-align:top;font-size:var(--c);line-height:1.35;padding:var(--h) 10px}.ttm small{font-size:.86em;color:var(--mo);display:block}.ttm.gon small{display:inline}.ttm.gon td,.ttm.gon th{padding-left:5px;padding-right:5px}.ttm.gon .con td:first-child{padding-left:20px}.ttm .con td{padding-top:calc(var(--h)*.5);padding-bottom:calc(var(--h)*.5)}.ttm .con td:first-child{padding-left:28px}.ttm .con small{font-size:.94em;color:inherit;display:inline}.ttm .dau1 td{border-bottom:0;padding-bottom:calc(var(--h)*.4)}.ttm .con:not(.cuoi1) td{border-bottom:0}.ttm .con td:last-child{font-weight:500}.slg{display:inline-block;background:var(--kem2);border-radius:20px;padding:1px 10px;margin-left:8px;font-size:15px}
 .ttm .tsh td{border-top:2px dashed var(--vien)}.tt #tp1{grid-area:1/1;justify-self:end;align-self:center;margin:8px 20px 0 0;min-height:36px;padding:4px 14px;color:var(--do);font-weight:600}.tt .q{display:inline-flex;align-items:center;gap:8px;font-weight:700;white-space:nowrap}.tt .q button{min-width:44px;min-height:40px;font-size:20px;line-height:1;padding:0}.phan .con td,.phan .dau1 td{padding-top:var(--h)!important;padding-bottom:var(--h)!important}.phan td{vertical-align:middle!important}.tt .gon .q{gap:5px}.tt .gon .q button{min-width:40px}.tt tr.pt{cursor:pointer}.tt tr.pt.k0{color:var(--mo)}.tt tr.pt.co td{background:#F9E3D3}
 .slr{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-bottom:12px}.slr .chips{margin:0}.slr input{width:84px;margin-left:8px}#ph{max-height:150px}#pm[hidden],#ph[hidden]{display:none}#ph button{border-radius:10px;min-height:40px;max-width:230px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#ph .tu{border-style:dashed;border-color:var(--cam);color:var(--cam)}
+.gq{position:sticky;left:0;z-index:2;flex:none;min-height:44px;padding:6px 14px;margin-right:6px;color:var(--do);font-weight:700;box-shadow:0 0 0 6px var(--do)}
+.reo{position:fixed;inset:0;z-index:50;background:var(--do);color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:22px;text-align:center;padding:24px}.reo b{font-size:clamp(34px,9vw,72px);line-height:1.15;overflow-wrap:anywhere}.reo button{min-height:84px;padding:12px 48px;font-size:30px;font-weight:800;color:var(--do)}
+.goiq{position:fixed;left:0;right:0;top:0;z-index:60;background:var(--sai);color:#fff;display:flex;align-items:center;justify-content:center;gap:24px;padding:10px 20px;font-size:22px;box-shadow:0 6px 24px #0006}.goiq span{overflow-wrap:anywhere}.goiq button{flex:none;min-height:60px;padding:8px 34px;font-size:22px;font-weight:800;color:var(--sai)}
 #toast{position:fixed;left:50%;top:66px;transform:translateX(-50%);z-index:99;pointer-events:none}
 #toast div{background:var(--chu);color:#fff;border-radius:12px;padding:11px 20px;margin-bottom:8px}#toast .e{background:var(--sai)}
 .bep{display:grid;grid-template-columns:1fr 1fr;gap:14px}.bep .ln{grid-template-columns:54px 1fr auto;font-size:18px}.bep .sl{font-size:26px;font-weight:800;color:var(--do)}
@@ -1191,7 +1194,8 @@ async function pCD(m) {
 const TRANG = {ban: ['Bán hàng', pBan], bep: ['Chế biến', pBep], 'hoa-don': ['Hóa đơn', pHD], ca: ['Ca & két', pCaKet], khach: ['Khách hàng', pKH], 'bao-cao': ['Báo cáo', pBC], 'thuc-don': ['Thực đơn', pTD], 'phong-ban': ['Phòng bàn', pPB], 'cai-dat': ['Cài đặt', pCD]};
 const trang = () => { const k = location.hash.slice(2); return TRANG[k] || k === 'chuong' ? k : 'ban'; };
 function dNav() {
-  if (XA_MAY) { $('#nav').innerHTML = `<b>An Coffee</b>${Object.entries(TRANG).filter(([k]) => S.xa?.vai === 'chu' || ['ban', 'bep'].includes(k)).map(([k, t]) => `<a href="#/${k}" class="${k === trang() ? 'on' : ''}">${t[0]}</a>`).join('')}<span class="sp"></span><span class="pb">Bản ${esc(S.version)}</span><span class="ca">${esc(S.xa?.ten || '')}</span><button id="xr" style="min-height:34px;padding:4px 12px;margin-left:8px;color:var(--do)">Thoát</button>`;
+  if (XA_MAY) { $('#nav').innerHTML = `<b>An Coffee</b>${S.xa?.vai === 'chu' ? '<button id="gq" class="gq">🔔 Gọi quán</button>' : ''}${Object.entries(TRANG).filter(([k]) => S.xa?.vai === 'chu' || ['ban', 'bep'].includes(k)).map(([k, t]) => `<a href="#/${k}" class="${k === trang() ? 'on' : ''}">${t[0]}</a>`).join('')}<span class="sp"></span><span class="pb">Bản ${esc(S.version)}</span><span class="ca">${esc(S.xa?.ten || '')}</span><button id="xr" style="min-height:34px;padding:4px 12px;margin-left:8px;color:var(--do)">Thoát</button>`;
+    if ($('#gq')) $('#gq').onclick = goiQuan;
     $('#xr').onclick = () => run(async () => { await goiApi('xa_ra').catch(() => {}); xaTok = ''; localStorage.removeItem('pos_xa'); dangNhap(); }); return; }
   const khoa = S.pin && !S.mo; // chưa nhập PIN thì chỉ hiện mục nhân viên cần; trang Thực đơn lúc khóa chỉ để báo hết món
   $('#nav').innerHTML = `<b>An Coffee</b>${Object.entries(TRANG).filter(([k]) => !khoa || !CAN_PIN.includes(k)).map(([k, t]) => `<a href="#/${k}" class="${k === trang() ? 'on' : ''}">${khoa && k === 'thuc-don' ? 'Báo hết món' : t[0]}</a>`).join('')}${khoa ? '<button id="ql" style="min-height:40px;padding:4px 14px;margin-left:8px;color:var(--do)">Quản lý</button>' : ''}<span class="sp"></span><span class="pb">Bản ${esc(S.version)}</span>${S.shift && S.settings.ql_url ? `<button class="ca" id="dn" title="Đổi người đứng quầy" style="border:0;color:inherit;min-height:36px">Ca: ${esc(S.shift.dang || S.shift.who)} ⇄</button>` : `<span class="ca">${S.shift ? 'Ca: ' + esc(S.shift.dang || S.shift.who) : 'Chưa mở ca'}</span>`}${S.pin && S.mo ? '<button id="kl" style="min-height:34px;padding:4px 12px;margin-left:8px;color:var(--do)">Khóa lại</button>' : ''}`; if ($('#kl')) $('#kl').onclick = () => { khoaLai(); route(); }; if ($('#ql')) $('#ql').onclick = async () => { if (!$('dialog') && await hoiPin()) trang() === 'bao-cao' ? route() : location.hash = '#/bao-cao'; }; if ($('#dn')) $('#dn').onclick = () => { if (!$('dialog')) chonNV(0); }; }
@@ -1211,6 +1215,29 @@ async function dangNhap() {
     xaTok = j.res.xa; localStorage.pos_xa = xaTok; location.hash = '#/ban'; route();
   }); };
 }
+// Chủ quán gọi quán từ điện thoại: laptop reo tới khi có người bấm Đã nghe
+const GOI_K = XA_MAY ? new URLSearchParams(location.search).get('goi') : ''; // mở từ phím tắt trên màn hình điện thoại
+const goiHtml = `<div style="display:grid;gap:8px">${['Gọi nhân viên', 'Gọi lại cho chủ quán', 'Xem Zalo ngay', 'Ra bàn giúp khách'].map((x, i) => `<button type="button" data-g="${x}" class="${i ? '' : 'pri'}" style="min-height:54px;font-size:18px">${x}</button>`).join('')}</div><label class="f" style="display:block;margin-top:14px"><span>Hoặc gõ lời khác</span><input id="gl" maxlength="80" autocomplete="off" placeholder="Ví dụ: Mang đá ra bàn 5" style="width:100%"></label><p id="gt" class="b" style="min-height:1.5em;margin:10px 0;font-size:17px" role="status"></p>`;
+function ganGoi(d, gui, con) {
+  const bao = (t, c = '') => { $('#gt', d).textContent = t; $('#gt', d).className = 'b ' + c; }; let luot = 0;
+  const goi = async loi => {
+    const l = ++luot; bao('Đang gọi…'); const j = await gui(loi).catch(() => 0); if (l !== luot) return;
+    if (!j || !j.ok) return bao(j ? j.error : 'Mất kết nối, chưa gọi được. Hãy bật Tailscale trên điện thoại rồi gọi lại.', 'bad');
+    bao(j.res.lap ? '🔔 Laptop đang reo, máy quầy đang hiện…' : '🔔 Laptop chưa mở chuông. Lời gọi chỉ hiện ở máy quầy, không kêu…', 'moi');
+    for (let i = 0; i < 40 && con() && l === luot; i++) { await new Promise(r => setTimeout(r, 1500)); const x = await goiApi('goi_xem', {n: j.res.n}).catch(() => 0); if (l !== luot) return; if (x && x.res) return bao(`✓ Nhân viên đã nghe ở ${x.res.o} lúc ${gio(x.res.ts)}`, 'roi'); }
+    if (l === luot) bao('Chưa có ai bấm Đã nghe. Hãy gọi lại.', 'bad');
+  };
+  $$('[data-g]', d).forEach(b => b.onclick = () => goi(b.dataset.g)); return goi;
+}
+const goiQuan = () => modal('Gọi quán', `<p class="mute">Laptop ở quán reo to, máy quầy hiện lời gọi, tới khi nhân viên bấm Đã nghe ở một trong hai máy.</p>${goiHtml}<button type="button" id="gp" style="min-height:44px">Đưa phím tắt ra màn hình điện thoại</button>`,
+  [{t: 'Gọi', go: async d => { d.goi($('#gl', d).value.trim()); return false; }}], d => { d.goi = ganGoi(d, loi => goiApi('goi', {loi}), () => d.open); $('#gp', d).onclick = () => run(async () => { location.href = '/?goi=' + encodeURIComponent(await api('goi_khoa')); }); });
+// Trang của phím tắt: có mã riêng trong địa chỉ nên không phải đăng nhập, chỉ gọi được chứ không xem được gì
+function pGoi() {
+  const m = $('#main'), rieng = navigator.standalone || matchMedia('(display-mode: standalone)').matches, trongQuan = /^(192\.168|10)\./.test(location.hostname);
+  $('#nav').innerHTML = '<b style="display:inline">🔔 Gọi quán</b>'; m.className = '';
+  m.innerHTML = `<div class="card" style="max-width:440px;margin:3vh auto 14px">${goiHtml}<button type="button" id="gg" style="width:100%;min-height:54px;font-size:18px">Gọi bằng lời vừa gõ</button></div>${rieng ? '' : `<div class="card" style="max-width:440px;margin:14px auto"><b>Đưa ra màn hình điện thoại</b>${trongQuan ? '<p class="bad">Địa chỉ này chỉ dùng được khi ở quán. Hãy mở POS bằng địa chỉ Tailscale (dạng 100.x.x.x) rồi tạo lại, để ở đâu cũng gọi được.</p>' : ''}<p style="margin-bottom:0">1. Bấm nút <b>Chia sẻ</b> của Safari (ô vuông có mũi tên lên).<br>2. Chọn <b>Thêm vào MH chính</b>.<br>3. Bấm <b>Thêm</b>. Từ đó chạm biểu tượng chuông là gọi được, không phải đăng nhập.</p></div><p style="text-align:center"><a href="/">Về POS</a></p>`}`;
+  const goi = ganGoi(m, loi => goiApi('goi_phim', {k: GOI_K, loi}), () => true); $('#gg').onclick = () => goi($('#gl').value.trim());
+}
 /* ---------- Chuông báo chế biến (mở trên laptop có loa) ---------- */
 let amT = null, chuongL = 0;
 const amMo = () => { if (!amT) amT = new (window.AudioContext || window.webkitAudioContext)(); return amT.resume().catch(() => {}); };
@@ -1224,9 +1251,32 @@ function ting() {
     o.connect(g); g.connect(ra); o.start(t); o.stop(t + 1.4);
   }));
 }
+const daNghe = async (n, boot) => { for (let i = 0; i < 5; i++) try { await fetch('/api', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({action: 'ting_nhan', data: {n, boot}})}); return; } catch (e) { await new Promise(r => setTimeout(r, 2000)); } };
+// Máy quầy: lời gọi của chủ quán hiện thành thanh đỏ trên cùng, vẫn bán hàng được. Mỗi 3 giây hỏi lại nên laptop bấm trước thì thanh tự tắt
+let ngheRoi = '';
+const hopTren = () => $$('dialog[open]').pop() || document.body; // cửa sổ đang mở che hết phía dưới nên thanh phải nằm trong đó
+function goiQuay(x) {
+  const h = $('.goiq'), ma = x && x.boot + x.n;
+  if (h && h.ma === ma && h.parentNode === hopTren()) return;
+  if (h) h.remove();
+  if (!x || ma === ngheRoi) return;
+  const e = document.createElement('div'); e.className = 'goiq'; e.ma = ma; e.innerHTML = `<span>🔔 ${esc(x.nguoi)} gọi ${gio(x.ts)}: <b>${esc(x.label)}</b></span><button type="button">Đã nghe</button>`;
+  $('button', e).onclick = () => { ngheRoi = ma; e.remove(); daNghe(x.n, x.boot); }; hopTren().append(e);
+}
+// Reo gọi nhân viên: hẹn sẵn cả phút tiếng chuông một lượt, vì cửa sổ thu nhỏ thì trình duyệt làm chậm hẹn giờ
+function reo(x, boot) {
+  $('.reo')?.tat(); amMo();
+  const g = amT.createGain(), t0 = amT.currentTime + .05, h = document.createElement('div'); g.gain.value = .55; g.connect(amT.destination);
+  for (let k = 0; k < 30; k++) [0, .22, .44, .66].forEach((l, i) => { const o = amT.createOscillator(), v = amT.createGain(), t = t0 + k * 2 + l; o.type = 'triangle'; o.frequency.value = i % 2 ? 1175 : 880; v.gain.setValueAtTime(0, t); v.gain.linearRampToValueAtTime(1, t + .01); v.gain.setValueAtTime(1, t + .16); v.gain.linearRampToValueAtTime(0, t + .21); o.connect(v); v.connect(g); o.start(t); o.stop(t + .22); });
+  h.className = 'reo'; h.innerHTML = `<span style="font-size:22px">🔔 ${esc(x.nguoi)} gọi lúc ${gio(x.ts)}</span><b>${esc(x.label)}</b><button type="button">Đã nghe</button><span class="lo"></span>`;
+  const im = () => { g.disconnect(); clearTimeout(hen); document.title = 'An Coffee · Chuông'; }, hen = setTimeout(() => { im(); $('.lo', h).textContent = 'Cuộc gọi nhỡ, chưa ai bấm Đã nghe'; document.title = '🔔 Gọi nhỡ'; }, 60000);
+  h.n = x.n; h.tat = () => { im(); h.remove(); };
+  $('button', h).onclick = () => { h.tat(); daNghe(x.n, boot); };
+  document.body.append(h); document.title = '🔔 ' + x.label; window.focus();
+}
 function pChuong(m) {
   $('#nav').innerHTML = '<b>An Coffee · Chuông báo chế biến</b>'; m.className = ''; document.title = 'An Coffee · Chuông';
-  m.innerHTML = `<div class="card" style="max-width:640px;margin:4vh auto;text-align:center"><h2 style="margin-top:0">Chuông báo chế biến</h2><p class="mute">Kêu “ting ting” khi điện thoại báo chế biến. Để cửa sổ này mở (thu nhỏ được) và bật loa.</p>
+  m.innerHTML = `<div class="card" style="max-width:640px;margin:4vh auto;text-align:center"><h2 style="margin-top:0">Chuông báo chế biến</h2><p class="mute">Kêu “ting ting” khi điện thoại báo chế biến, reo dài khi chủ quán gọi. Để cửa sổ này mở (thu nhỏ được) và bật loa.</p>
     <p id="cs" class="b" style="font-size:18px">Đang kết nối…</p><p><button id="cb" class="pri" style="min-height:56px;font-size:18px;padding:8px 28px">Bật chuông</button> <button id="ct" style="min-height:56px">Thử chuông</button></p></div>
     <div class="card" style="max-width:640px;margin:0 auto"><b>Lần báo gần đây</b><table id="cl"></table><p class="sm mute" id="cl0">Chưa có lần nào từ khi mở trang.</p></div>`;
   const tt = () => { const on = amT && amT.state === 'running'; $('#cb').hidden = on; if (XA_MAY && $('#cs').dataset.noi) { $('#cs').textContent = on ? '● Đang nghe' : 'Chưa bật âm thanh: bấm “Bật chuông”'; $('#cs').className = (on ? 'roi' : 'bad') + ' b'; } };
@@ -1238,21 +1288,22 @@ function pChuong(m) {
   (async function nghe() {
     while (luot === chuongL && trang() === 'chuong') {
       try {
-        const j = await (await fetch('/api', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({action: 'ting', data: {n, boot}})})).json(), r = j.res;
+        const j = await (await fetch('/api', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({action: 'ting', data: {n, boot, reo: $('.reo')?.n || 0}})})).json(), r = j.res;
+        if (r.nghe) $('.reo')?.tat(); // máy quầy đã bấm Đã nghe
         if (ban && r.ban !== ban) return location.reload(); // máy quầy vừa cập nhật phần mềm
         const moi = r.boot === boot && n !== null ? r.ds : []; n = r.n; boot = r.boot; ban = r.ban;
         $('#cs').dataset.noi = 1; tt();
         if (moi.length) {
-          ting(); $('#cl0').hidden = true;
+          const cg = moi.filter(x => x.goi).pop(); if (cg) reo(cg, boot); else ting(); $('#cl0').hidden = true;
           $('#cl').insertAdjacentHTML('afterbegin', moi.reverse().map(x => `<tr><td style="width:70px">${gio(x.ts)}<td class="b" style="font-size:18px">${esc(x.label)}<td class="mute">${esc(x.nguoi)}</tr>`).join(''));
-          $$('#cl tr').slice(30).forEach(r => r.remove()); document.title = '🔔 ' + moi[0].label; setTimeout(() => { document.title = 'An Coffee · Chuông'; }, 8000);
+          $$('#cl tr').slice(30).forEach(r => r.remove()); if (!cg) { document.title = '🔔 ' + moi[0].label; setTimeout(() => { if (!$('.reo')) document.title = 'An Coffee · Chuông'; }, 8000); }
         }
       } catch (e) { $('#cs').dataset.noi = ''; $('#cs').textContent = 'Mất kết nối với máy quầy, đang thử lại…'; $('#cs').className = 'bad b'; await new Promise(x => setTimeout(x, 3000)); }
     }
   })();
 }
 const CAN_PIN = ['bao-cao', 'phong-ban', 'cai-dat'];
-async function route() { if (trang() === 'chuong') return pChuong($('#main')); if (XA_MAY && !xaTok) return dangNhap(); try { if (khN !== iso()) { khN = iso(); kh = {from: khN, to: khN}; } if (['ban', 'bep'].includes(trang())) khoaLai(); await api('state'); const m = $('#main'); m.className = ''; m.scrollTop = 0; dNav();
+async function route() { if (GOI_K) return pGoi(); if (trang() === 'chuong') return pChuong($('#main')); if (XA_MAY && !xaTok) return dangNhap(); try { if (khN !== iso()) { khN = iso(); kh = {from: khN, to: khN}; } if (['ban', 'bep'].includes(trang())) khoaLai(); await api('state'); const m = $('#main'); m.className = ''; m.scrollTop = 0; dNav();
   if (!S.mo && CAN_PIN.includes(trang())) { m.innerHTML = `<div class="card trong"><h2>${TRANG[trang()][0]}</h2><p>Mục này cần mã PIN chủ quán.</p><button id="mk" class="pri">Nhập mã PIN</button></div>`; $('#mk').onclick = moKhoa; return; }
   await TRANG[trang()][1](m); } catch (e) { console.error(e); } }
 window.onhashchange = route;
@@ -1261,7 +1312,7 @@ const moiVe = doi => { if (!S || doi === doiCu || trang() !== 'ban' || busy || $
 setInterval(() => {
   if (!S) return;
   if (XA_MAY) { if (xaTok && trang() === 'ban') goiApi('doi').then(j => j.ok && moiVe(j.res)).catch(() => {}); return; }
-  goiApi('in_lay').then(j => { if (!j.ok) return; if (j.res.ban && j.res.ban !== S.version && !busy && !$('dialog')) return location.reload(); for (const v of j.res.viec) { if (v.pages?.length) print(v.pages); if (v.tem) inTem(v.tem); } moiVe(j.res.doi); }).catch(() => {});
+  goiApi('in_lay').then(j => { if (!j.ok) return; goiQuay(j.res.goi); if (j.res.ban && j.res.ban !== S.version && !busy && !$('dialog')) return location.reload(); for (const v of j.res.viec) { if (v.pages?.length) print(v.pages); if (v.tem) inTem(v.tem); } moiVe(j.res.doi); }).catch(() => {});
 }, 3000);
 setInterval(() => { if (trang() === 'bep' && !busy && !$('dialog')) api('state').then(() => trang() === 'bep' && pBep($('#main'))).catch(() => {}); }, 5000);
 document.addEventListener('keydown', e => {

@@ -1,10 +1,10 @@
 {
- "version": "1.7.2",
- "note": "Tiền phải có, thừa thiếu két chỉ chủ quán xem được; nhân viên chỉ đếm tiền rồi chốt ca",
+ "version": "1.7.5",
+ "note": "Chủ quán gọi quán từ điện thoại: laptop reo to, máy quầy hiện lời gọi, nhân viên bấm Đã nghe ở máy nào cũng được. Có phím tắt Gọi quán đưa ra màn hình điện thoại",
  "files": {
-  "server.py": "8b18acb0f1bb9f30d3e1df96d098bf18d68de8a3178a513244fd25852fe7abb5",
-  "index.html": "b42e88a385510ee2ee8cdaf8ca2443fc41ee5909a3f0a5a9d520971229fad67c",
-  "HUONG_DAN.md": "0c8dea5a666a70b7ad5a02be92ce13c6e08d23214607de493564b88b07b670ca",
+  "server.py": "a8913aaa4ea68ae7fae001be0c6bc90def20ea8b8d989ee6e0775b51c7404c2e",
+  "index.html": "84fe1529df9b5e6ffccd8ae84781224a74fe976b2920138891a5a8a43806f8ce",
+  "HUONG_DAN.md": "7532f685aaba977fa7eba09a923716ad7e8d952362239f5224ef367d3106e197",
   "chung-chi.pem": "09779d43b12d2d09cc5ccb8469580a2408693926d81ddab456bf9b9849930688"
  }
 }
