@@ -185,6 +185,8 @@ Vào **Cài đặt → In ấn**. Chọn máy in cho hóa đơn và cho từng k
 
 **Tem dán cốc qua USB:** cài máy in tem vào Windows trước, chọn đúng cỡ giấy tem trong driver. Đặt tên máy in trong Windows là **MAYTEM** thì phần mềm tự dùng, tên khác thì chọn ở *Cài đặt → Tem dán cốc*. Cỡ tem có sẵn là 50 x 30 mm. Bấm *In thử* để xem. Tem in lúc báo chế biến, chỉ cho đơn mang về, mỗi cốc một tem.
 
+Hóa đơn, phiếu tạm tính và ảnh hóa đơn gửi khách có logo quán ở trên cùng. Phiếu chế biến và tem không có logo cho gọn.
+
 Hóa đơn và phiếu chế biến dùng máy in nhiệt chuẩn ESC/POS, không in được ra máy A4.
 
 ## Dữ liệu

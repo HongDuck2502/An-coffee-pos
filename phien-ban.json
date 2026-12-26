@@ -1,10 +1,10 @@
 {
- "version": "1.7.5",
- "note": "Chủ quán gọi quán từ điện thoại: laptop reo to, máy quầy hiện lời gọi, nhân viên bấm Đã nghe ở máy nào cũng được. Có phím tắt Gọi quán đưa ra màn hình điện thoại",
+ "version": "1.7.6",
+ "note": "Gắn logo quán: góc trên màn hình bán hàng, trang đăng nhập trên điện thoại, biểu tượng khi đưa ra màn hình điện thoại, và in trên đầu hóa đơn",
  "files": {
-  "server.py": "a8913aaa4ea68ae7fae001be0c6bc90def20ea8b8d989ee6e0775b51c7404c2e",
-  "index.html": "84fe1529df9b5e6ffccd8ae84781224a74fe976b2920138891a5a8a43806f8ce",
-  "HUONG_DAN.md": "7532f685aaba977fa7eba09a923716ad7e8d952362239f5224ef367d3106e197",
+  "server.py": "f88f61bb2038a4ca53f1852a19ada1a5501f6e91d6eaf71d14abd2ceb9b237c6",
+  "index.html": "61545b62d3c6de679c66e3797c14405a3fba2a3d98b5ac76e7aa50c212a797eb",
+  "HUONG_DAN.md": "eb5edf56d610a871c27b37a86787e849c99554a2516121117732fc009c59bbf0",
   "chung-chi.pem": "09779d43b12d2d09cc5ccb8469580a2408693926d81ddab456bf9b9849930688"
  }
 }

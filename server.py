@@ -36,7 +36,7 @@ HOST = '127.0.0.1'  # chỉ chính máy này mở được
 XA_PORT = int(os.environ.get('POS_XA_PORT') or 8099)  # cổng cho điện thoại, máy khác trong mạng quán (bật trong Cài đặt, phải đăng nhập)
 PORT = int(os.environ.get('POS_PORT') or 8090)
 LOCK = threading.Lock()
-VERSION = '1.7.5'
+VERSION = '1.7.6'
 KHO = 'HongDuck2502/An-coffee-pos'  # kho GitHub chứa bản cập nhật, dạng 'tài-khoản/tên-kho'. Trống thì ẩn phần cập nhật
 NGUON = os.environ.get('POS_NGUON') or (KHO and 'https://raw.githubusercontent.com/%s/main/' % KHO)
 TEP = ('server.py', 'index.html', 'HUONG_DAN.md', 'chung-chi.pem')  # chỉ những tệp này được thay khi cập nhật
@@ -2627,6 +2627,50 @@ def goi_xem(d):
         return {'ts': GOI['nhan'], 'o': GOI['o']} if d.get('n') == GOI['n'] and GOI['nhan'] else None
 
 
+# Logo quán, hiện khi đưa trang bán hàng ra màn hình điện thoại
+LOGO_ANH = base64.b64decode(
+    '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')
+
 # Biểu tượng của phím tắt Gọi quán trên màn hình điện thoại
 GOI_ANH = base64.b64decode(
     'iVBORw0KGgoAAAANSUhEUgAAALQAAAC0CAIAAACyr5FlAAAMu0lEQVR4nOzde3BU1R0H8N9uNpvXbpLNZvMkyeZFyJOEQCAQQniECmQojopQiQ+mPMY6KNpiq7YdmdoZpdRx1CIOOtOqdSoDbX1Uo7'
@@ -2733,6 +2777,8 @@ class Handler(BaseHTTPRequestHandler):
                 return self.reply(200, f.read(), 'image/jpeg', 'max-age=31536000, immutable')
         if self.xa and self.path == '/goi.png':
             return self.reply(200, GOI_ANH, 'image/png', 'max-age=86400')
+        if self.xa and self.path == '/logo.png':
+            return self.reply(200, LOGO_ANH, 'image/png', 'max-age=86400')
         if not self.host_ok() or self.path.split('?')[0] not in ('/', '/index.html'):
             return self.reply(404, 'Not found')
         with open(os.path.join(BASE, 'index.html'), 'rb') as f:
@@ -2740,6 +2786,8 @@ class Handler(BaseHTTPRequestHandler):
         if self.xa and self.path.split('?')[-1].startswith('goi='):  # trang phím tắt: tên và biểu tượng khi thêm vào màn hình chính
             b = b.replace('<title>An Coffee · Bán hàng</title>'.encode(), ('<title>Gọi quán</title><link rel="apple-touch-icon" href="/goi.png"><meta name="apple-mobile-web-app-title" content="Gọi quán">'
                                                                           '<meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes">').encode(), 1)
+        elif self.xa:
+            b = b.replace('</title>'.encode(), '</title><link rel="apple-touch-icon" href="/logo.png"><meta name="apple-mobile-web-app-title" content="Bán hàng">'.encode(), 1)
         self.reply(200, b, 'text/html; charset=utf-8')
 
     def do_POST(self):
