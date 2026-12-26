@@ -23,7 +23,6 @@ import sys
 import threading
 import time
 import traceback
-import unicodedata
 import urllib.request
 import webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -37,7 +36,7 @@ HOST = '127.0.0.1'  # chỉ chính máy này mở được
 XA_PORT = int(os.environ.get('POS_XA_PORT') or 8099)  # cổng cho điện thoại, máy khác trong mạng quán (bật trong Cài đặt, phải đăng nhập)
 PORT = int(os.environ.get('POS_PORT') or 8090)
 LOCK = threading.Lock()
-VERSION = '1.7.4'
+VERSION = '1.7.2'
 KHO = 'HongDuck2502/An-coffee-pos'  # kho GitHub chứa bản cập nhật, dạng 'tài-khoản/tên-kho'. Trống thì ẩn phần cập nhật
 NGUON = os.environ.get('POS_NGUON') or (KHO and 'https://raw.githubusercontent.com/%s/main/' % KHO)
 TEP = ('server.py', 'index.html', 'HUONG_DAN.md', 'chung-chi.pem')  # chỉ những tệp này được thay khi cập nhật
@@ -240,48 +239,7 @@ def init_db():
                 for k in LOAI:
                     a_muc_save(c, {'loai': k, 'muc': ['0%', '30%', '50%', '70%'], 'grps': grps[k], 'bat_buoc': k in cu and cu[k]['min']})
                 c.execute("insert into settings values('muc_moc','1')")
-    if not one(c, "select 1 x from settings where key='sua_ga_2612'"):
-        try:
-            with c:
-                sua_ga(c)
-                c.execute("insert into settings values('sua_ga_2612','1')")
-        except Exception:  # noqa  chỉnh không được thì thực đơn giữ nguyên, phần mềm vẫn phải mở
-            traceback.print_exc()
     c.close()
-
-
-# Một lần, chủ quán nhờ ngày 26/12/2026: tick nhầm phần chọn sốt của món gà, tick lại theo thực đơn quán
-BO_GA = {'sốt cơm gà': (['sốt mắm tỏi', 'sốt tiêu tỏi', 'sốt cay', 'sốt ngọt'], 1, 1),
-         'chọn vị': (['truyền thống', 'sốt ngọt', 'sốt cay', 'sốt phô mai', 'lắc phô mai tuyết', 'sốt mù tạt mật ong'], 2, 3)}
-
-
-def sua_ga(c):
-    """Cơm gà hỏi 1 loại sốt, Gà Viên Mix Vị hỏi 2 đến 3 vị, món gà khác không hỏi. Chỉ sửa bộ tùy chọn, không đụng món, giá, sốt."""
-    gon = lambda x: ' '.join(unicodedata.normalize('NFC', x or '').casefold().split())
-    nhom_ga = ('cơm gà', 'gà viên', 'đùi gà')
-    mon = rows(c, 'select * from items where active=1 order by id')
-    ga = {i['id']: gon(i['name']) for i in mon if not i['topping'] and gon(i['grp']) in nhom_ga}
-    sot = {gon(i['name']): i['id'] for i in reversed(mon) if i['topping']}
-    ap = {'sốt cơm gà': [i for i, x in ga.items() if x.startswith('cơm') and 'sốt' in x.split()], 'chọn vị': [i for i, x in ga.items() if 'mix' in x.split()]}
-    la_sot = {sot[x] for v in BO_GA.values() for x in v[0] if x in sot}
-    co, truoc = {}, doc_menu(c)
-    for o in truoc['o'].values():
-        k = gon(o['name'])
-        if k in BO_GA and k not in co:
-            co[k] = o
-        elif la_sot & set(o['picks']):  # bộ sốt khác tick lạc sang món gà thì thôi hỏi ở món gà
-            g, i = [x for x in o['grps'] if gon(x) not in nhom_ga], [x for x in o['items'] if x not in ga]
-            if not g and not i:
-                c.execute('delete from opts where id=?', (o['id'],))
-            else:
-                c.execute('update opts set grps=?, items=? where id=?', (json.dumps(g, ensure_ascii=False), json.dumps(i), o['id']))
-    for k, (ten, lo, hi) in BO_GA.items():
-        picks, o = [sot[x] for x in ten if x in sot], co.get(k)
-        if ap[k] and len(picks) >= lo:
-            a_opt_save(c, {'id': o and o['id'], 'name': o['name'] if o else k.capitalize(), 'min': lo, 'max': hi, 'picks': picks, 'items': ap[k], 'grps': []})
-    L = so_menu(doc_menu(c), truoc)
-    if L:
-        them_bao(c, 'ca', 'Đã tick lại phần chọn sốt món gà', '; '.join(x['t'] for x in L)[:600], 3)
 
 
 def seed(c, d):
@@ -1575,138 +1533,6 @@ def a_menu_import(c, d):
     return {'them': them, 'sua': sua, 'bo': len(bo)}
 
 
-# Lấy lại thực đơn từ bản sao lưu trong máy: so từng món, từng bộ tùy chọn, chủ quán chọn chỗ nào thì trả lại chỗ đó
-TEN_SAO = re.compile(r'pos_\d{8}_\d{6}_[a-z-]+\.db')
-
-
-def doc_menu(c):
-    """Phần thực đơn của một dữ liệu: món, bộ tùy chọn, thứ tự nhóm. Bản sao của phần mềm cũ có thể thiếu cột."""
-    o = {r['id']: r for r in rows(c, 'select * from opts')}
-    for r in o.values():
-        for k in ('picks', 'items', 'grps'):
-            r[k] = json.loads(r[k])
-    return {'i': {r['id']: r for r in rows(c, 'select * from items')}, 'o': o, 'n': nhom(c)}
-
-
-def mo_sao(f):
-    c = sqlite3.connect('file:%s?mode=ro&immutable=1' % urllib.parse.quote(os.path.join(BACKUP, f).replace('\\', '/')), uri=True)
-    c.row_factory = sqlite3.Row
-    try:
-        return doc_menu(c)
-    finally:
-        c.close()
-
-
-def so_menu(nay, cu):
-    """Những chỗ thực đơn đang dùng khác bản cũ: k là mã để trả lại, t là tên, L là các chỗ khác."""
-    ra, so = [], '{:,}'.format
-    mon = lambda i: (nay['i'].get(i) or cu['i'].get(i) or {}).get('name', '')
-    gia = lambda r: ' · '.join((s['n'] + ' ' if s['n'] else '') + so(s['p']) for s in json.loads(r['sizes']))
-
-    def ds(ten, a, b):
-        them, bot = [x for x in a if x not in b], [x for x in b if x not in a]
-        return [s for s in (them and '%s, đang có thêm: %s' % (ten, ', '.join(them)), bot and '%s, đang thiếu: %s' % (ten, ', '.join(bot))) if s]
-    for i in sorted(set(nay['i']) | set(cu['i'])):
-        a, b = nay['i'].get(i), cu['i'].get(i)
-        if not b or not a or not b['active']:
-            if a and a['active']:
-                ra.append({'k': 'i%d' % i, 't': a['name'], 'g': a['grp'], 'L': ['Lúc đó chưa có trong thực đơn. Trả lại là bỏ món này']})
-            continue
-        L = []
-        if not a['active']:
-            L.append('Đang bị bỏ khỏi thực đơn')
-        if a['name'] != b['name']:
-            L.append('Tên: đang là %s, cũ là %s' % (a['name'], b['name']))
-        if json.loads(a['sizes']) != json.loads(b['sizes']):
-            L.append('Giá: đang là %s, cũ là %s' % (gia(a), gia(b)))
-        if a['grp'] != b['grp']:
-            L.append('Nhóm: đang là %s, cũ là %s' % (a['grp'] or 'trống', b['grp'] or 'trống'))
-        if a['khu'] != b['khu']:
-            L.append('Đổi nơi làm')
-        if a['topping'] != b['topping']:
-            L.append('Đang là topping, cũ là món' if a['topping'] else 'Đang là món, cũ là topping')
-        if 'photo' in b and (a['photo'] or '') != (b['photo'] or ''):
-            L.append('Đổi ảnh')
-        if L:
-            ra.append({'k': 'i%d' % i, 't': b['name'], 'g': b['grp'], 'L': L})
-        elif a['out'] and not b['out']:
-            ra.append({'k': 'h%d' % i, 't': b['name'], 'g': b['grp'], 'L': ['Đang báo hết món, lúc đó còn bán']})
-    for i in sorted(set(nay['o']) | set(cu['o'])):
-        a, b = nay['o'].get(i), cu['o'].get(i)
-        if not b:
-            ra.append({'k': 'o%d' % i, 't': a['name'], 'g': 'Bộ tùy chọn', 'L': ['Lúc đó chưa có bộ này. Trả lại là xóa bộ']})
-            continue
-        ap = lambda o: ['cả nhóm ' + g for g in o['grps']] + [x for x in map(mon, o['items']) if x]
-        if not a:
-            L = ['Bộ này đang bị xóa']
-        else:
-            L = ['Tên: đang là %s, cũ là %s' % (a['name'], b['name'])] if a['name'] != b['name'] else []
-            if (a['min'], a['max']) != (b['min'], b['max']):
-                L.append('Số mục được chọn: đang là %d đến %s, cũ là %d đến %s' % (a['min'], a['max'] or 'tùy ý', b['min'], b['max'] or 'tùy ý'))
-            L += ds('Mục để chọn', [mon(x) for x in a['picks']], [mon(x) for x in b['picks']]) + ds('Áp dụng cho', ap(a), ap(b))
-            if a.get('md') != b.get('md', a.get('md')):
-                L.append('Mục tự chọn sẵn')
-        if L:
-            ra.append({'k': 'o%d' % i, 't': b['name'], 'g': 'Bộ tùy chọn', 'L': L})
-    if nay['n'] != cu['n']:
-        ra.append({'k': 'n', 't': 'Thứ tự nhóm, nhóm in tem', 'g': '', 'L': ['Khác bản cũ']})
-    return ra
-
-
-def ds_sao():
-    return sorted((f for f in (os.listdir(BACKUP) if os.path.isdir(BACKUP) else []) if TEN_SAO.fullmatch(f)), reverse=True)[:40]
-
-
-def a_menu_cu(c, d):
-    """Các bản sao có thực đơn khác bây giờ, mới nhất trước. Nhiều bản giống nhau thì chỉ lấy bản mới nhất."""
-    nay, ra = doc_menu(c), []
-    for f in ds_sao():
-        try:
-            L = so_menu(nay, mo_sao(f))
-        except (sqlite3.Error, ValueError, KeyError):  # bản sao hỏng thì bỏ qua
-            continue
-        if L and not any(x['ds'] == L for x in ra):
-            ra.append({'f': f, 'ts': '%s-%s-%s %s:%s' % (f[4:8], f[8:10], f[10:12], f[13:15], f[15:17]), 'ds': L})
-    return ra
-
-
-def a_menu_cu_dat(c, d):
-    """Trả lại những chỗ đã chọn. Sao lưu trước nên lấy lại nhầm vẫn quay về được."""
-    f, chon = text(d, 'f'), set(d.get('k') or [])
-    if f not in ds_sao():
-        raise E('Không tìm thấy bản sao này')
-    nay, cu = doc_menu(c), mo_sao(f)
-    L = [x['k'] for x in so_menu(nay, cu) if x['k'] in chon]
-    if not L:
-        raise E('Hãy chọn ít nhất một chỗ để lấy lại')
-    do_backup('truoc-lay-lai')
-
-    def mon(i):
-        b = cu['i'].get(i)
-        if not b or not b['active']:
-            return c.execute('update items set active=0 where id=?', (i,))
-        cot = [k for k in ('name', 'grp', 'khu', 'sizes', 'topping', 'photo', 'active') if k in b]
-        c.execute('update items set %s where id=?' % ','.join(k + '=?' for k in cot), [b[k] for k in cot] + [i])
-    for k in L:
-        i = int(k[1:] or 0)
-        if k == 'n':
-            luu_nhom(c, cu['n'])
-        elif k[0] == 'h':
-            c.execute('update items set out=0 where id=?', (i,))
-        elif k[0] == 'i':
-            mon(i)
-        else:
-            c.execute('delete from opts where id=?', (i,))
-            b = cu['o'].get(i)
-            if b:
-                v = dict(b, **{x: json.dumps(b[x], ensure_ascii=False) for x in ('picks', 'items', 'grps')})
-                c.execute('insert into opts(%s) values(%s)' % (','.join(v), ','.join('?' * len(v))), list(v.values()))
-                for x in b['picks']:  # mục trong bộ đã bị bỏ thì lấy lại luôn, không thì bộ thiếu mục
-                    if (cu['i'].get(x) or {}).get('active') and not (nay['i'].get(x) or {}).get('active'):
-                        mon(x)
-    return len(L)
-
-
 def a_nhom_save(c, d):
     luu_nhom(c, d)
 
@@ -1982,7 +1808,7 @@ PHIEN, SAI = {}, [0, 0]  # phiên đã mở khóa {mã: hết hạn}; [số lầ
 KHOA = {'void', 'report', 'shifts', 'item_save', 'item_photo', 'items_set', 'item_delete', 'items_delete', 'item_restore',
         'items_import', 'menu_import', 'opt_save', 'opt_delete', 'muc_save', 'nhom_save', 'nhom_doi', 'table_save', 'tables_add',
         'table_delete', 'settings', 'backup', 'autostart', 'pin_set', 'update', 'kh_tra_huy', 'kh_xoa',
-        'kh_dc', 'kh_dc_huy', 'sl_o', 'sl_dat', 'shift_start', 'shift_soi', 'menu_cu', 'menu_cu_dat'}
+        'kh_dc', 'kh_dc_huy', 'sl_o', 'sl_dat', 'shift_start', 'shift_soi'}
 
 
 class Khoa(E):
@@ -2654,7 +2480,7 @@ BOOT = secrets.token_hex(4)  # mỗi lần mở phần mềm một mã, để tr
 XA_HAN = 12 * 3600  # 12 giờ không dùng thì phải đăng nhập lại
 NV_DUOC = {'state', 'line_add', 'line_edit', 'line_set', 'line_note', 'send', 'move', 'split', 'ship', 'in_gui', 'xa_ra', 'nv_ds', 'doi'}  # nhân viên: chỉ order
 XA_CAM = {'autostart', 'sl_o', 'sl_dat', 'print', 'tem', 'in_lay', 'unlock', 'lock'}  # máy quầy mới làm được
-CHI_DOC = {'state', 'kh_xem', 'bills', 'bill', 'report', 'shifts', 'shift_last', 'shift_soi', 'menu_cu', 'printers', 'menu_export', 'items_removed', 'doi', 'sl_o'}
+CHI_DOC = {'state', 'kh_xem', 'bills', 'bill', 'report', 'shifts', 'shift_last', 'shift_soi', 'printers', 'menu_export', 'items_removed', 'doi', 'sl_o'}
 
 
 IP_NHO = [0, []]
